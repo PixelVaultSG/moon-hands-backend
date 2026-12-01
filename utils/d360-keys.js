@@ -62,12 +62,12 @@ async function resolveD360ApiKey(clinicId) {
       // 42703 = column does not exist (migration not run yet) — latch + env.
       if (error.code === '42703' || /d360_api_key/i.test(error.message || '')) {
         columnMissing = true;
-        console.warn('[D360-KEYS] clients.d360_api_key missing (migration pending) — using shared env key for all clinics');
+        console.warn('[D360-KEYS] clients.d360_api_key missing (migration pending), using shared env key for all clinics');
         logResolution(clinicId, 'env-latched', envKey ? envKey.length : 0, false);
         return envKey;
       }
       // Any other lookup failure: fail safe to the shared key, never block sends.
-      console.error(`[D360-KEYS] lookup failed for clinic ${clinicId}: ${error.message} — falling back to env key`);
+      console.error(`[D360-KEYS] lookup failed for clinic ${clinicId}: ${error.message}, falling back to env key`);
       logResolution(clinicId, 'env-lookup-error', envKey ? envKey.length : 0, false);
       return envKey;
     }
@@ -81,7 +81,7 @@ async function resolveD360ApiKey(clinicId) {
     }
     return key;
   } catch (e) {
-    console.error(`[D360-KEYS] resolve error for clinic ${clinicId}: ${e.message} — falling back to env key`);
+    console.error(`[D360-KEYS] resolve error for clinic ${clinicId}: ${e.message}, falling back to env key`);
     logResolution(clinicId, 'env-exception', envKey ? envKey.length : 0, false);
     return envKey;
   }

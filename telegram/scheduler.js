@@ -146,7 +146,7 @@ async function sendDailySecurityReport() {
       .gte('created_at', today)
       .order('created_at', { ascending: false });
       
-    // v2.2.3: resolved_at column doesn't exist — surface today's high/critical instead
+    // v2.2.3: resolved_at column doesn't exist, surface today's high/critical instead
     const unresolved = todaysEvents?.filter(e => e.severity === 'critical' || e.severity === 'high') || [];
     const critical = todaysEvents?.filter(e => e.severity === 'critical') || [];
     const byCategory = {};

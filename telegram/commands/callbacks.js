@@ -45,7 +45,7 @@ function formatCallbackRow(r, showClinic) {
   const phone = r.patient_phone || 'unknown';
   const topic = (r.topic || '').slice(0, 80);
   return (
-    `• \`${shortId}\` — ${phone}${r.patient_name ? ` (${r.patient_name})` : ''}\n` +
+    `• \`${shortId}\`, ${phone}${r.patient_name ? ` (${r.patient_name})` : ''}\n` +
     `  ${topic}\n` +
     `  ${when}${showClinic && r._clinicName ? ` — ${r._clinicName}` : ''}`
   );
@@ -70,7 +70,7 @@ async function findPendingByPrefix(idPrefix, caller) {
     return { error: `❌ No pending callback starting with \`${idPrefix}\`. Check /callbacks.` };
   }
   if (match.length > 1) {
-    return { error: `⚠️ \`${idPrefix}\` matches ${match.length} callbacks — use more characters.` };
+    return { error: `⚠️ \`${idPrefix}\` matches ${match.length} callbacks, use more characters.` };
   }
   return { callback: match[0] };
 }
@@ -162,8 +162,8 @@ async function handleCallbacks(ctx) {
   }
 
   const header = caller.isAdmin
-    ? `📞 *Pending callbacks — all clinics (${rows.length})*`
-    : `📞 *Pending callbacks — ${caller.clinicName} (${rows.length})*`;
+    ? `📞 *Pending callbacks, all clinics (${rows.length})*`
+    : `📞 *Pending callbacks, ${caller.clinicName} (${rows.length})*`;
 
   const body = rows.map(r => formatCallbackRow(r, caller.isAdmin)).join('\n\n');
   return ctx.reply(
@@ -177,7 +177,7 @@ async function handleCallbacks(ctx) {
 async function handleCallbackDone(ctx) {
   const args = (ctx.message.text || '').split(/\s+/).slice(1);
   if (args.length < 1 || !args[0]) {
-    return ctx.reply('⚠️ Usage: `/callbackdone <id>` — get the id from /callbacks', { parse_mode: 'Markdown' });
+    return ctx.reply('⚠️ Usage: `/callbackdone <id>`, get the id from /callbacks', { parse_mode: 'Markdown' });
   }
   const result = await completeCallbackByRef(args[0].trim(), ctx.chat.id);
   return ctx.reply(result.message, { parse_mode: 'Markdown' });

@@ -256,7 +256,7 @@ async function handleStatusCommand(bot, chatId, clinicId) {
   
   paused.forEach((p, i) => {
     const reasonEmoji = p.reason.includes('complaint') ? '😠' : p.reason.includes('human') ? '👤' : '🔇';
-    msg += `${i+1}. *${p.patientPhoneShort}* ${reasonEmoji} — ${p.elapsedMinutes}min ago\n`;
+    msg += `${i+1}. *${p.patientPhoneShort}* ${reasonEmoji}, ${p.elapsedMinutes}min ago\n`;
     // One resume button per patient — staff just taps, no typing needed
     inlineKeyboard.push([
       { text: `▶️ Resume ${p.patientPhoneShort}`, callback_data: `resume:${p.patientPhone}` }

@@ -31,7 +31,7 @@ function getAuth() {
 
     const keyJson = process.env.GOOGLE_CALENDAR_KEY;
     if (!keyJson) {
-        console.warn('[Calendar] GOOGLE_CALENDAR_KEY not set — calendar integration disabled');
+        console.warn('[Calendar] GOOGLE_CALENDAR_KEY not set, calendar integration disabled');
         return null;
     }
 
@@ -188,7 +188,7 @@ async function getBusyTimes(calendarId, date) {
         // the booking gate is running blind for this clinic.
         try {
             const { notifyAdmin } = require('../monitoring/audit-system');
-            await notifyAdmin(`⚠️ Booking gate degraded — clinic calendar read FAILED (calendar ${String(calendarId).slice(0, 6)}…) for ${date}: ${err.message}\nCalendar blocks are OFF until this recovers. Check the calendar is shared with the service account ("Make changes to events").`);
+            await notifyAdmin(`⚠️ Booking gate degraded, clinic calendar read FAILED (calendar ${String(calendarId).slice(0, 6)}…) for ${date}: ${err.message}\nCalendar blocks are OFF until this recovers. Check the calendar is shared with the service account ("Make changes to events").`);
         } catch (_) { /* alerting must never break booking */ }
         return [];
     }
@@ -240,14 +240,14 @@ async function getPublicHolidayBusyTimes(date, { bypassCache = false } = {}) {
             console.error('[Calendar] SG holiday fetch failed (fail-open):', err.message);
             try {
                 const { notifyAdmin } = require('../monitoring/audit-system');
-                await notifyAdmin(`⚠️ Booking gate degraded — SG holiday fetch FAILED for ${date}: ${err.message}\nPublic-holiday blocking is OFF until this recovers.`);
+                await notifyAdmin(`⚠️ Booking gate degraded, SG holiday fetch FAILED for ${date}: ${err.message}\nPublic-holiday blocking is OFF until this recovers.`);
             } catch (_) { /* alerting must never break booking */ }
         }
     } else {
-        console.error('[Calendar] SG holiday check skipped — no calendar auth (fail-open)');
+        console.error('[Calendar] SG holiday check skipped, no calendar auth (fail-open)');
         try {
             const { notifyAdmin } = require('../monitoring/audit-system');
-            await notifyAdmin(`⚠️ Booking gate degraded — calendar auth unavailable; public-holiday blocking is OFF. Check GOOGLE_CALENDAR_KEY.`);
+            await notifyAdmin(`⚠️ Booking gate degraded, calendar auth unavailable; public-holiday blocking is OFF. Check GOOGLE_CALENDAR_KEY.`);
         } catch (_) { /* alerting must never break booking */ }
     }
     // v2.4.0: cache SUCCESSFUL fetches only. v2.3.9 cached failures too — one
@@ -538,7 +538,7 @@ async function calendarSelfCheck(clinics) {
     const result = { clinics: [], holiday: { ok: false, detail: 'not run' } };
 
     if (!getAuth()) {
-        const msg = 'no calendar auth — GOOGLE_CALENDAR_KEY missing or unparsable';
+        const msg = 'no calendar auth, GOOGLE_CALENDAR_KEY missing or unparsable';
         for (const c of (clinics || [])) result.clinics.push({ name: c.name || c.id, ok: false, detail: msg });
         result.holiday = { ok: false, detail: msg };
         return result;
@@ -561,9 +561,9 @@ async function calendarSelfCheck(clinics) {
                 singleEvents: true,
                 maxResults: 10,
             });
-            result.clinics.push({ name: label, ok: true, detail: `read OK — ${(data.items || []).length} event(s) today` });
+            result.clinics.push({ name: label, ok: true, detail: `read OK, ${(data.items || []).length} event(s) today` });
         } catch (err) {
-            result.clinics.push({ name: label, ok: false, detail: `read FAILED: ${err.message} — share the calendar with the service account ("Make changes to events")` });
+            result.clinics.push({ name: label, ok: false, detail: `read FAILED: ${err.message}, share the calendar with the service account ("Make changes to events")` });
         }
     }
 
@@ -578,7 +578,7 @@ async function calendarSelfCheck(clinics) {
             maxResults: 10,
         });
         const hol = (data.items || []).filter(isHolidayEntry);
-        result.holiday = { ok: true, detail: `read OK — ${hol.length} holiday event(s) today${hol.length ? ` (${hol.map(h => h.summary || 'Public Holiday').join(', ')})` : ''}` };
+        result.holiday = { ok: true, detail: `read OK, ${hol.length} holiday event(s) today${hol.length ? ` (${hol.map(h => h.summary || 'Public Holiday').join(', ')})` : ''}` };
     } catch (err) {
         result.holiday = { ok: false, detail: `read FAILED: ${err.message}` };
     }

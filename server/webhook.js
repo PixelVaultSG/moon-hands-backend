@@ -48,7 +48,7 @@ try {
   sanitizerLoaded = true;
   console.log('[WEBHOOK] Response sanitizer loaded');
 } catch (err) {
-  console.error('[WEBHOOK] Response sanitizer NOT loaded — messages will NOT be sanitized:', err.message);
+  console.error('[WEBHOOK] Response sanitizer NOT loaded, messages will NOT be sanitized:', err.message);
 }
 
 // ─── ADMIN TELEGRAM ALERTS ───────────────────────────────────────
@@ -96,7 +96,7 @@ async function sendClinicCostAlert(clinicId, type, reason, isDouble = false) {
     ``,
     isDouble
       ? `🔴 This is your SECOND alert. Your usage is significantly above your plan. Our team will contact you shortly to discuss your account and options.`
-      : `🟡 This is a friendly heads-up. You're at your plan's daily usage limit. Service continues uninterrupted — no disruption to your patients.`,
+      : `🟡 This is a friendly heads-up. You're at your plan's daily usage limit. Service continues uninterrupted, no disruption to your patients.`,
     ``,
     `*Questions?* Contact Pixel Vault support.`,
     ``,
@@ -141,7 +141,7 @@ async function notifyStaffTakeover(clinicId, patientPhone, intent, patientMessag
   const action = intent === 'complaint' ? 'is unhappy and may need personal attention' : 'wants to speak to a staff member';
   
   const message = [
-    `${emoji} *${title} — Bot auto-paused*`,
+    `${emoji} *${title}, Bot auto-paused*`,
     ``,
     `Patient: \`${patientPhone}\``,
     ``,
@@ -531,13 +531,13 @@ async function handleWebhook(req, res, channel, url) {
         const { pauseBot } = require('../middleware/staff-takeover');
         pauseBot(patientPhone, 'staff_waba_reply', preResolvedClientId);
         console.log(`[STAFF_TAKEOVER] Staff replied from WABA. Auto-paused bot for patient ${patientPhone.slice(-4)}`);
-        return sendSecurityResponse(res, 200, 'Staff reply detected — bot paused');
+        return sendSecurityResponse(res, 200, 'Staff reply detected, bot paused');
       }
     }
     
     // Accept: text messages OR interactive button/list taps (even with empty text)
     if (!message || (!message.text && !message.interactiveId)) {
-      console.log(`[WEBHOOK:${channel}] No text message to process — returning 200`);
+      console.log(`[WEBHOOK:${channel}] No text message to process, returning 200`);
       return sendSecurityResponse(res, 200, 'No message to process');
     }
 
@@ -679,7 +679,7 @@ async function handleWebhook(req, res, channel, url) {
     if (staffCheck.active) {
       console.log(`[STAFF_TAKEOVER] Silent for ${message.from.slice(-4)} | reason: ${staffCheck.reason} | elapsed: ${Math.round((Date.now()-staffCheck.pausedAt)/60000)}min`);
       addTrace(message.from, 'STAFF_TAKEOVER', 'SILENT', staffCheck.reason);
-      return sendSecurityResponse(res, 200, 'Staff takeover — bot silent', {
+      return sendSecurityResponse(res, 200, 'Staff takeover, bot silent', {
         processed: false,
         reason: 'STAFF_TAKEOVER',
         staffActive: true
@@ -722,7 +722,7 @@ async function handleWebhook(req, res, channel, url) {
         console.log(`[DIRECT_BYPASS] Success: text_len=${response.text?.length}, hasInteractive=${!!response.whatsappInteractive}`);
         matchedIntent = WELCOME_INTENT_MAP[message.interactiveId];
       } else {
-        console.log(`[DIRECT_BYPASS] Failed — falling through to AI pipeline`);
+        console.log(`[DIRECT_BYPASS] Failed, falling through to AI pipeline`);
       }
     }
     
@@ -805,9 +805,9 @@ async function handleWebhook(req, res, channel, url) {
               addTrace(message.from, 'WHATSAPP', 'BUBBLE_SENT', `bubble ${i + 1}/${bubbles.length}, msgId=${r.messageId}`);
               if (!isLast) await new Promise(resolve => setTimeout(resolve, 400));
             } catch (bubbleErr) {
-              console.error(`[WEBHOOK] Bubble ${i + 1}/${bubbles.length} FAILED (${sentCount} already sent — they stand): ${bubbleErr.message}`);
+              console.error(`[WEBHOOK] Bubble ${i + 1}/${bubbles.length} FAILED (${sentCount} already sent, they stand): ${bubbleErr.message}`);
               addTrace(message.from, 'WHATSAPP', 'BUBBLE_FAILED', `bubble ${i + 1}/${bubbles.length}: ${bubbleErr.message}`);
-              recordError(`Multi-bubble partial failure: ${sentCount}/${bubbles.length} sent — ${bubbleErr.message}`);
+              recordError(`Multi-bubble partial failure: ${sentCount}/${bubbles.length} sent, ${bubbleErr.message}`);
               break;
             }
           }
@@ -855,7 +855,7 @@ async function handleWebhook(req, res, channel, url) {
         recordError(`WhatsApp send: ${sendErr.message}`);
       }
     } else if (channel === 'whatsapp' && !clientId) {
-      console.warn('[WEBHOOK] No clientId resolved — cannot track cost, but attempting to send reply anyway');
+      console.warn('[WEBHOOK] No clientId resolved, cannot track cost, but attempting to send reply anyway');
       addTrace(message.from, 'WHATSAPP', 'NO_CLIENTID_TRYING');
       try {
         // v2.5.6: clinic unresolved → shared env key (correct semantics: we don't know whose key to use)
@@ -1286,7 +1286,7 @@ async function routeToAI(text, message, channel, preResolvedClientId = null, int
       checkDailySafetyCap(clientId, clientPlan).then(daily => {
         if (daily.shouldAlertAdmin) {
           const planLabel = clientPlan === 'premium' ? 'Premium' : 'Basic';
-          const adminText = `⚠️ *Daily Safety Cap — ${planLabel} Clinic*\n\n${daily.dailyUsed} / ${daily.dailyLimit} msgs today (${daily.percentUsed}%)\n\n_Internal Moon Hands cost protection. Clinics are NOT notified._`;
+          const adminText = `⚠️ *Daily Safety Cap, ${planLabel} Clinic*\n\n${daily.dailyUsed} / ${daily.dailyLimit} msgs today (${daily.percentUsed}%)\n\n_Internal Moon Hands cost protection. Clinics are NOT notified._`;
           sendAdminAlert(adminText).catch(() => {});
         }
       }).catch(err => console.error('[PLAN_LIMITS] daily check error:', err.message));
@@ -1379,13 +1379,13 @@ function getRateLimitResponse(reason) {
   // Never reveal technical details like "10-minute block" or "daily limit"
   
   if (reason.includes('IDENTICAL_SPAM')) {
-    return "We're currently attending to other patients at the clinic. I'll be with you shortly — thank you for your patience! 💫";
+    return "We're currently attending to other patients at the clinic. I'll be with you shortly, thank you for your patience! 💫";
   }
   if (reason.includes('BURST')) {
     return "Our clinic team is handling a few appointments right now. Please give us a moment and we'll get back to you shortly. 🌙";
   }
   if (reason.includes('HOURLY')) {
-    return "We've received quite a few messages this hour and our team is catching up. We'll respond to you very soon — thank you for understanding! ✨";
+    return "We've received quite a few messages this hour and our team is catching up. We'll respond to you very soon, thank you for understanding! ✨";
   }
   if (reason.includes('DAILY')) {
     return "Our clinic has had a wonderfully busy day! If your matter is urgent, please call us directly. Otherwise, we'll be happy to continue with you tomorrow. 🌟";
@@ -1435,8 +1435,15 @@ async function sendTypingIndicator(toPhone, clinicId = null) {
 
 // v2.5.6 (F1): clinicId is the clinic UUID (clients.id), never the URL slug.
 // The clinic's own 360dialog key wins; the shared env key is the fallback.
+// v2.5.33 (Ash): no em-dashes may ever reach a patient — they are the #1
+// "talking to a bot" tell. Applied here, at the single send choke point, so
+// static templates AND LLM text are covered no matter which path produced them.
+const { polishPatientText, polishInteractivePayload } = require('../utils/text-polish');
+
 async function sendWhatsAppReply(toPhone, text, replyToMessageId = null, interactivePayload = null, clinicId = null) {
   const TRACE_ID = Math.random().toString(36).substring(2, 8);
+  text = polishPatientText(text); // v2.5.33
+  if (interactivePayload) interactivePayload = polishInteractivePayload(interactivePayload); // v2.5.33
   const d360Key = await resolveD360ApiKey(clinicId);
 
   console.log(`[360DIALOG:${TRACE_ID}] ══════════════════════════════════════`);
@@ -1572,7 +1579,7 @@ async function sendWhatsAppReply(toPhone, text, replyToMessageId = null, interac
   // customer with dead air — retry once as plain text so they at least get
   // the content and can reply by typing.
   if (interactivePayload && text) {
-    console.warn(`[360DIALOG:${TRACE_ID}] ⚠️ Interactive send failed everywhere — retrying as PLAIN TEXT fallback`);
+    console.warn(`[360DIALOG:${TRACE_ID}] ⚠️ Interactive send failed everywhere, retrying as PLAIN TEXT fallback`);
     // Flatten the interactive options into the text so the customer can
     // still answer by typing (e.g. "1. Facials\n2. Other")
     let fallbackText = text;
@@ -1709,7 +1716,7 @@ async function handleTrace(req, res) {
 
     const payload = {
       status: 'ok',
-      version: '2.5.32',
+      version: '2.5.33',
       total_traces: traces.length,
       by_phone: byPhone,
       recent: traces.slice(0, 50),
@@ -2055,6 +2062,6 @@ if (require.main === module) {
   module.exports = { server: standaloneServer, requestHandler, API_KEY: effectiveApiKey, WEBHOOK_SECRET, generateWebhookToken, getClinicWebhookUrl, sendWhatsAppReply, startFollowUpScheduler, stopFollowUpScheduler };
 } else {
   // Module mode: export handler for server.js to use
-  console.log('  📦 Webhook module loaded — waiting for server.js to bind');
+  console.log('  📦 Webhook module loaded, waiting for server.js to bind');
   module.exports = { requestHandler, API_KEY: effectiveApiKey, WEBHOOK_SECRET, generateWebhookToken, getClinicWebhookUrl, sendWhatsAppReply, startFollowUpScheduler, stopFollowUpScheduler };
 }

@@ -11,6 +11,7 @@
 
 const db = require('../supabase/client');
 const { resolveD360ApiKey } = require('../utils/d360-keys'); // v2.5.6 (F1): per-clinic outbound keys
+const { polishPatientText, polishInteractivePayload } = require('../utils/text-polish'); // v2.5.33: no em-dashes reach patients
 
 // v2.5.15 (F4): Invariant 7 — asleep clinics send NOTHING. client_configs
 // rows persist when a clinic sleeps, so toggle-based recipient lists still
@@ -78,6 +79,7 @@ async function sendWhatsAppMessage(phoneNumber, message, apiKey) {
     console.error('[REMINDER] No D360_API_KEY available');
     return false;
   }
+  message = polishPatientText(message); // v2.5.33
 
   const payload = {
     messaging_product: 'whatsapp',
@@ -122,6 +124,7 @@ async function sendWhatsAppInteractive(phoneNumber, interactivePayload, apiKey) 
     console.error('[REMINDER] No D360_API_KEY available');
     return false;
   }
+  interactivePayload = polishInteractivePayload(interactivePayload); // v2.5.33
 
   const payload = {
     messaging_product: 'whatsapp',
@@ -327,7 +330,7 @@ async function send48hFollowups() {
     try {
       const { isStaffActive } = require('../middleware/staff-takeover');
       if (isStaffActive(apt.customer_phone).active) {
-        console.log(`[REMINDERS] 48h follow-up suppressed — staff conversation active for ${String(apt.customer_phone || '').slice(-4)}`);
+        console.log(`[REMINDERS] 48h follow-up suppressed, staff conversation active for ${String(apt.customer_phone || '').slice(-4)}`);
         continue;
       }
     } catch (pauseErr) {

@@ -53,8 +53,8 @@ function usageAlert({ clientName, plan, waUsed, waLimit, hardcoded = 0, ai = 0, 
     `Client: ${escapeMarkdown(clientName)}`,
     `Plan: ${planLabel}`,
     '',
-    `\ud83d\udcac WhatsApp: ${waUsed} / ${waLimit} msgs \(${waPct}%\)`,
-    // Internal split — Moon Hands admin eyes only, never sent to clinics
+    `💬 WhatsApp: ${waUsed} / ${waLimit} msgs \(${waPct}%\)`,
+    // Internal split, Moon Hands admin eyes only, never sent to clinics
     `   \u251c \ud83d\udccc Template \(free\): ${hardcoded}`,
     `   \u2514 \ud83e\udd16 AI-powered \(payable\): ${ai}`,
     ``,
@@ -134,7 +134,7 @@ function dailyUsageReport({ date, clients, monthToDate }) {
 
     lines.push(`${status} ${escapeMarkdown(c.name)} \(${planLabel}\)${warning}`);
     lines.push(`   WhatsApp: ${c.whatsapp_messages} / ${waLimit} msgs \(${wPct}%\)`);
-    // Internal split — Moon Hands admin eyes only, never exposed to clinics
+    // Internal split, Moon Hands admin eyes only, never exposed to clinics
     lines.push(`   \u251c \ud83d\udccc Template \(free\): ${c.hardcoded_messages || 0}`);
     lines.push(`   \u2514 \ud83e\udd16 AI-powered \(payable\): ${c.ai_messages || 0}`);
     lines.push(`   AI cost: $${(c.cost || 0).toFixed(2)} | Bookings: ${c.bookings || 0}`);

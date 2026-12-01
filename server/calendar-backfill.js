@@ -58,7 +58,7 @@ async function handleCalendarBackfill(req, res) {
     .single();
   if (error || !booking) return send(res, 404, { success: false, error: 'Booking not found' });
   if (booking.status !== 'confirmed') {
-    return send(res, 409, { success: false, error: `Booking status is "${booking.status}" — only confirmed bookings get calendar events` });
+    return send(res, 409, { success: false, error: `Booking status is "${booking.status}", only confirmed bookings get calendar events` });
   }
   if (booking.google_event_id) {
     return send(res, 200, { success: true, already_synced: true, event_id: booking.google_event_id });

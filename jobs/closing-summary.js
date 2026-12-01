@@ -48,7 +48,7 @@ async function checkAndSendClosingSummaries() {
   // Reset the sent-tracker at midnight SGT (4pm UTC)
   if (currentHour === 0 && currentMin < 15) {
     ALREADY_SENT_TODAY.clear();
-    console.log('[CLOSING_SUMMARY] New day — cleared sent tracker');
+    console.log('[CLOSING_SUMMARY] New day, cleared sent tracker');
   }
   
   try {
@@ -157,14 +157,14 @@ async function checkAndSendClosingSummaries() {
         
         if (pendingBookings && pendingBookings.length > 0) {
           // Clinic has pending bookings — don't send summary yet
-          console.log(`[CLOSING_SUMMARY]   → ${pendingBookings.length} pending booking(s) — skipping summary`);
+          console.log(`[CLOSING_SUMMARY]   → ${pendingBookings.length} pending booking(s), skipping summary`);
           // Only send reminder once (first time we see pending bookings)
           const reminderKey = `pending_reminder_${clinic.id}`;
           if (!ALREADY_SENT_TODAY.has(reminderKey)) {
             try {
               const { sendClinicNotification } = require('../telegram/multi-clinic-sender');
               const pendingList = pendingBookings.map(b => 
-                `• ${b.customer_name} — ${b.service} on ${b.appointment_date} at ${b.appointment_time}`
+                `• ${b.customer_name}, ${b.service} on ${b.appointment_date} at ${b.appointment_time}`
               ).join('\n');
               await sendClinicNotification(clinic.id, 
                 `⏳ *Pending Bookings Need Your Action*\n\n` +

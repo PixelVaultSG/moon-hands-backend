@@ -104,7 +104,7 @@ async function handlePatientHistoryAPI(req, res, url) {
   const expectedKey = process.env.API_KEY || process.env.WEBHOOK_SECRET;
   if (!expectedKey || apiKey !== expectedKey) {
     res.writeHead(401, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'Unauthorized — valid x-api-key required' }));
+    res.end(JSON.stringify({ error: 'Unauthorized, valid x-api-key required' }));
     return;
   }
 

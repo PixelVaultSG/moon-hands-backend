@@ -2,7 +2,7 @@
  * Moon Hands — Price parsing utilities
  *
  * Services may carry a FIXED price ("$350", "350") or a RANGE
- * ("$50-$100", "50 – 100", "$50 to $100"). Booking totals must stay
+ * ("$50-$100", "50 - 100", "$50 to $100"). Booking totals must stay
  * correct for both: fixed prices sum to a single number, ranges sum
  * to a min–max range.
  */

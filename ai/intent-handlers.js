@@ -208,8 +208,8 @@ function handleLocation({ clinicConfig, message }) {
 
   if (!address) {
     return phone
-      ? `I don't have our full address on file right now — please contact us at ${phone} and we'll get you directions.`
-      : `I don't have our location details on file right now — please contact the clinic directly and we'll point you the right way.`;
+      ? `I don't have our full address on file right now, please contact us at ${phone} and we'll get you directions.`
+      : `I don't have our location details on file right now, please contact the clinic directly and we'll point you the right way.`;
   }
 
   let response = '';
@@ -237,7 +237,7 @@ function handleLocation({ clinicConfig, message }) {
     const today = new Date().toLocaleDateString('en-SG', { weekday: 'long' });
     const todayHours = hours.find(h => h.day === today);
     if (todayHours) {
-      response += `\n\n🕐 Hours today (${today}): ${todayHours.isOpen ? todayHours.open_time + ' – ' + todayHours.close_time : 'Closed'}`;
+      response += `\n\n🕐 Hours today (${today}): ${todayHours.isOpen ? todayHours.open_time + ', ' + todayHours.close_time : 'Closed'}`;
     }
   }
   
@@ -487,7 +487,7 @@ async function handleCancelRequest({ clinicConfig, patientPhone }) {
 
   // Multiple appointments
   setCancelState(patientPhone, 'cancel_pending', { ids: appointments.map(a => a.id), label: appointments.map(cancelLabel) });
-  const list = appointments.map((a, i) => `${i + 1}. ${formatDate(a.appointment_date)} at ${formatTime(a.appointment_time)} — ${a.service || 'Treatment'}`).join('\n');
+  const list = appointments.map((a, i) => `${i + 1}. ${formatDate(a.appointment_date)} at ${formatTime(a.appointment_time)}, ${a.service || 'Treatment'}`).join('\n');
   return `I found multiple upcoming appointments:\n\n${list}\n\nWhich one would you like to cancel? (Reply with the number)`;
 }
 
@@ -520,7 +520,7 @@ async function handleRescheduleRequest({ clinicConfig, patientPhone }) {
     return `I found your appointment:\n📅 ${formatDate(appt.appointment_date)} at ${formatTime(appt.appointment_time)}\n💆 ${appt.service || 'Treatment'}\n\nWhat date and time would you prefer instead?`;
   }
   
-  const list = appointments.map((a, i) => `${i + 1}. ${formatDate(a.appointment_date)} at ${formatTime(a.appointment_time)} — ${a.service || 'Treatment'}`).join('\n');
+  const list = appointments.map((a, i) => `${i + 1}. ${formatDate(a.appointment_date)} at ${formatTime(a.appointment_time)}, ${a.service || 'Treatment'}`).join('\n');
   return `I found multiple appointments:\n\n${list}\n\nWhich one would you like to reschedule? (Reply with the number)`;
 }
 

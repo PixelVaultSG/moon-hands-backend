@@ -207,3 +207,19 @@ A-1 ✓ v2.5.25 · A-2 ✓ v2.5.24 · A-3 ✓ v2.5.25 · A-4 ✓ v2.5.26 (migrat
 | Multi-number cancel | ai/bot-engine.js | cancel_pending intercept accepts "cancel 2", "4 and 5", "2, 3" — cancels each, per-number honest failures |
 
 **Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new interactive prefixes. The escape addition is a ternary `{ intent: 'offtopic_question' }` — not a static gate-map entry.
+
+## v2.5.33 — "today" parse gap + outbound em-dash polish (Ash directive)
+
+**Date:** 2026-12-01
+**Harness:** T99
+
+| Change | File | What |
+|---|---|---|
+| "Today" parses as a booking date | ai/conversation-state.js | datePatterns += /\btoday\b/i (parseDatePhrase already mapped it since v2.5.32; the extractor pattern was the gap — UVT 17 Nov) |
+| Outbound text polish (no em-dashes to patients) | utils/text-polish.js (NEW) | polishPatientText: "—" → "," with artifact cleanup; spaced "–" → " - " so time ranges stay unambiguous. polishInteractivePayload walks body/header/footer/button titles/row titles+descriptions; ids and URLs untouched |
+| Polish wired at every patient send choke point | server/webhook.js (sendWhatsAppReply), jobs/reminders.js (sendWhatsAppMessage + sendWhatsAppInteractive), jobs/waitlist-reengagement.js (sendWhatsAppMessage) | Covers static templates AND LLM-generated text regardless of source path |
+| Static em-dash sweep | 52 files (ai/, jobs/, server/, telegram/, utils/, middleware/, monitoring/, supabase/, server.js) | All string literals em-dash-free; time-window joiner "9:00 AM - 10:30 AM" (hyphen); summary/report titles use " - " |
+
+**Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new interactive prefixes. New module utils/text-polish.js has zero state and zero external calls.
+
+**Known context (not a code change):** WhatsApp's 24h customer-service window means free-form proactive sends (24h/1h reminders, 48h follow-up, waitlist offers) only reach patients who messaged within 24h. reminder_*_sent flags record API acceptance, not delivery — no status-callback handler exists. Reminder delivery strategy (templates vs alternate channel) pending Ash decision.

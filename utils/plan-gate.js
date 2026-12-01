@@ -37,7 +37,7 @@ const PLAN_FEATURES = {
 
   // ── Premium (S$547/mo) — revenue-generating automation ──
   weekly_optimization:  { plan: 'premium', label: 'Weekly AI Optimization Report' },
-  waitlist_autofill:    { plan: 'premium', label: 'Waitlist Auto-Fill — cancelled slots refilled automatically' },
+  waitlist_autofill:    { plan: 'premium', label: 'Waitlist Auto-Fill, cancelled slots refilled automatically' },
   gcal_sync:            { plan: 'premium', label: 'Google Calendar Two-Way Sync' },        // gated for OAuth rollout
   noshow_analytics:     { plan: 'premium', label: 'No-Show & Attendance Analytics' },      // upcoming
   rebooking_nudges:     { plan: 'premium', label: 'Smart Rebooking Nudges' },              // upcoming

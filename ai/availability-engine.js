@@ -78,7 +78,7 @@ async function getAvailableSlots(clientId, dateStr, treatmentNames, clientConfig
   // enforced — a clinic capping at 12/day was getting unlimited bookings.
   const maxPerDay = clientConfig.max_per_day ?? clientConfig.config?.max_per_day ?? null;
   if (maxPerDay && (existingBookings || []).length >= parseInt(maxPerDay)) {
-    return { available: false, slots: [], reason: `Fully booked for ${dayName} — the clinic's daily cap (${maxPerDay}) is reached`, operatingHours: `${hours.open_time}-${hours.close_time}`, totalDuration };
+    return { available: false, slots: [], reason: `Fully booked for ${dayName}, the clinic's daily cap (${maxPerDay}) is reached`, operatingHours: `${hours.open_time}-${hours.close_time}`, totalDuration };
   }
   
   // 4. Convert to busy periods (duration + turnover buffer per booking)
@@ -144,7 +144,7 @@ async function getAvailableSlots(clientId, dateStr, treatmentNames, clientConfig
     // findNextSlotsOnDate takes 6, windows compact to 4.
     slots,
     reason: slots.length > 0 ? null : `Fully booked on ${dateStr}`,
-    operatingHours: `${hours.open_time} – ${hours.close_time}`,
+    operatingHours: `${hours.open_time} - ${hours.close_time}`,
     totalDuration
   };
 }
@@ -283,7 +283,7 @@ async function mergeExternalBusy(clientConfig, dateStr, busyPeriods) {
       // v2.4.0: fail-open, never silent (getBusyTimes itself also alerts on API errors)
       try {
         const { notifyAdmin } = require('../monitoring/audit-system');
-        await notifyAdmin(`⚠️ Booking gate degraded — calendar busy-merge threw for clinic ${clientConfig?.id || 'unknown'} on ${dateStr}: ${gcalErr.message}`);
+        await notifyAdmin(`⚠️ Booking gate degraded, calendar busy-merge threw for clinic ${clientConfig?.id || 'unknown'} on ${dateStr}: ${gcalErr.message}`);
       } catch (_) { /* alerting must never break booking */ }
     }
   }
@@ -298,7 +298,7 @@ async function mergeExternalBusy(clientConfig, dateStr, busyPeriods) {
       // v2.4.0: fail-open, never silent (the fetch itself also alerts on API errors)
       try {
         const { notifyAdmin } = require('../monitoring/audit-system');
-        await notifyAdmin(`⚠️ Booking gate degraded — holiday merge threw for ${dateStr}: ${holErr.message}`);
+        await notifyAdmin(`⚠️ Booking gate degraded, holiday merge threw for ${dateStr}: ${holErr.message}`);
       } catch (_) { /* alerting must never break booking */ }
     }
   }
@@ -446,7 +446,7 @@ async function validateBookingSlot(clientId, dateStr, timeStr, durationMin, clie
           return { ok: false, reason: `We open at ${dayEntry.open_time} on ${dayName}s`, openTime: dayEntry.open_time, closeTime: dayEntry.close_time };
         }
         if (start + dur > close) {
-          return { ok: false, reason: `We close at ${dayEntry.close_time} on ${dayName}s — a ${dur}-min session wouldn't fit at that time`, openTime: dayEntry.open_time, closeTime: dayEntry.close_time };
+          return { ok: false, reason: `We close at ${dayEntry.close_time} on ${dayName}s, a ${dur}-min session wouldn't fit at that time`, openTime: dayEntry.open_time, closeTime: dayEntry.close_time };
         }
       }
     }
@@ -464,7 +464,7 @@ async function validateBookingSlot(clientId, dateStr, timeStr, durationMin, clie
       const [sgH, sgM] = sgNow.split(':').map(Number);
       const nowMin = (sgH === 24 ? 0 : sgH) * 60 + sgM;
       if (minutesFromTime(timeStr) < nowMin + noticeHours * 60) {
-        return { ok: false, reason: `That time is too soon — we need at least ${noticeHours}h notice`, openTime: null, closeTime: null };
+        return { ok: false, reason: `That time is too soon, we need at least ${noticeHours}h notice`, openTime: null, closeTime: null };
       }
     }
 
@@ -485,7 +485,7 @@ async function validateBookingSlot(clientId, dateStr, timeStr, durationMin, clie
     if (maxPerDay) {
       const dayCount = (existing || []).filter(b => !(excludeBookingId && b.id === excludeBookingId)).length;
       if (dayCount >= parseInt(maxPerDay)) {
-        return { ok: false, reason: `Fully booked — the clinic's daily cap (${maxPerDay}) is reached for that day` };
+        return { ok: false, reason: `Fully booked, the clinic's daily cap (${maxPerDay}) is reached for that day` };
       }
     }
     const start = minutesFromTime(timeStr);
@@ -523,7 +523,7 @@ async function validateBookingSlot(clientId, dateStr, timeStr, durationMin, clie
 
 /**
  * Compact a list of 'HH:MM' start slots into human-readable windows
- * (v2.3.3): ['09:00','09:30','10:00','11:30'] → ['9:00 – 10:00 AM', '11:30 AM'].
+ * (v2.3.3): ['09:00','09:30','10:00','11:30'] → ['9:00 - 10:00 AM', '11:30 AM'].
  * A window is a maximal run of consecutive grid starts; the END label is the
  * LAST VALID START, not the session end. Callers pass duration-aware slots
  * from getAvailableSlots, so windows only cover starts where the full
@@ -554,7 +554,7 @@ function compactSlotWindows(slots, maxWindows = 4) {
     const dh = h > 12 ? h - 12 : (h === 0 ? 12 : h);
     return `${dh}:${String(mm).padStart(2, '0')} ${ampm}`;
   };
-  return windows.slice(0, maxWindows).map(([a, b]) => (a === b ? fmt(a) : `${fmt(a)} – ${fmt(b)}`));
+  return windows.slice(0, maxWindows).map(([a, b]) => (a === b ? fmt(a) : `${fmt(a)} - ${fmt(b)}`));
 }
 
 module.exports = {

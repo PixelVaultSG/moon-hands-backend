@@ -56,7 +56,7 @@ async function createOrPatchBookingEvent(booking) {
   if (booking.google_event_id) {
     const patched = await updateBookingEvent(calendarId, booking.google_event_id, { summary, description, startISO, endISO });
     if (patched) return { synced: true, eventId: booking.google_event_id };
-    console.warn(`[APPROVALS] Event patch could not confirm for ${booking.google_event_id} — falling back to create`);
+    console.warn(`[APPROVALS] Event patch could not confirm for ${booking.google_event_id}, falling back to create`);
   }
   const ev = await createBookingEvent(calendarId, {
     summary, description, startISO, endISO,
@@ -164,7 +164,7 @@ async function handleApprove(bot, msg, args) {
       // v2.5.26 (A-4): 23P01 = confirming would double-book the slot — the
       // database itself refused. Say so plainly; never show raw SQL.
       if (error.code === '23P01') {
-        return bot.sendMessage(chatId, `⚠️ Cannot approve: this slot overlaps another active booking — the database blocked it. Reject this booking or reschedule it first.`);
+        return bot.sendMessage(chatId, `⚠️ Cannot approve: this slot overlaps another active booking, the database blocked it. Reject this booking or reschedule it first.`);
       }
       return bot.sendMessage(chatId, `Error approving booking: ${error.message}`);
     }
@@ -202,7 +202,7 @@ async function handleApprove(bot, msg, args) {
       '',
       sent ? '✓ Patient notified via WhatsApp' : '⚠ Failed to notify patient',
       calendarSynced ? '✓ Synced to Google Calendar' : '⚠ Calendar not synced',
-      ...(overlaps.length > 0 ? ['', '⚠️ *OVERLAP WARNING* — this slot now overlaps:', ...overlaps.map(o => `• ${o.time} — ${o.name} (${o.status})`), 'Suggest an alternative time for this booking.'] : [])
+      ...(overlaps.length > 0 ? ['', '⚠️ *OVERLAP WARNING*, this slot now overlaps:', ...overlaps.map(o => `• ${o.time}, ${o.name} (${o.status})`), 'Suggest an alternative time for this booking.'] : [])
     ].join('\n');
 
     bot.sendMessage(chatId, message, { parse_mode: 'Markdown' });
@@ -347,7 +347,7 @@ async function handleApproveById(appointmentId, adminChatId) {
     // redelivery must not re-sync the calendar or re-notify the patient. Only
     // pending-ish bookings are approvable — anything else was already handled.
     if (!['pending', 'pending_approval', 'pending_alternative', 'booked'].includes(booking.status)) {
-      console.log(`[APPROVALS] Approve ignored — booking ${appointmentId} is already '${booking.status}'`);
+      console.log(`[APPROVALS] Approve ignored, booking ${appointmentId} is already '${booking.status}'`);
       return {
         success: false, alreadyProcessed: true, status: booking.status,
         error: `Booking is already ${booking.status}`,
@@ -368,7 +368,7 @@ async function handleApproveById(appointmentId, adminChatId) {
       console.error('[APPROVALS] Update failed:', updateErr.message, updateErr.details, updateErr.hint);
       // v2.5.26 (A-4): 23P01 = confirming would double-book the slot.
       if (updateErr.code === '23P01') {
-        return { success: false, error: 'Cannot approve: this slot overlaps another active booking — blocked by the database. Reject or reschedule instead.' };
+        return { success: false, error: 'Cannot approve: this slot overlaps another active booking, blocked by the database. Reject or reschedule instead.' };
       }
       return { success: false, error: `Update failed: ${updateErr.message}` };
     }
@@ -455,11 +455,11 @@ async function handleRejectById(appointmentId, adminChatId) {
     // redelivery must not re-notify the patient. Only pending-ish bookings are
     // rejectable — a confirmed booking needs 🗑 Cancel instead.
     if (!['pending', 'pending_approval', 'pending_alternative', 'booked'].includes(booking.status)) {
-      console.log(`[APPROVALS] Reject ignored — booking ${appointmentId} is already '${booking.status}'`);
+      console.log(`[APPROVALS] Reject ignored, booking ${appointmentId} is already '${booking.status}'`);
       return {
         success: false, alreadyProcessed: true, status: booking.status,
         error: booking.status === 'confirmed'
-          ? 'Booking is already confirmed — use 🗑 Cancel instead'
+          ? 'Booking is already confirmed, use 🗑 Cancel instead'
           : `Booking is already ${booking.status}`,
         patientName: booking.customer_name,
         displayDate: formatDateStrDisplay(booking.appointment_date),
@@ -485,7 +485,7 @@ async function handleRejectById(appointmentId, adminChatId) {
     try {
       const { sendWhatsAppMessage } = require('../../jobs/reminders');
       // v2.3.3: patient-facing date/time formatted ("Wed, 4 Nov 2026 at
-      // 6:00 PM") — raw DB values ("2026-11-04 at 18:00:00") leaked before.
+      // 6:00 PM"), raw DB values ("2026-11-04 at 18:00:00") leaked before.
       patientNotified = (await sendWhatsAppMessage(
         booking.customer_phone,
         `Hi ${booking.customer_name}, unfortunately your ${booking.service} appointment on ${formatDateStrDisplay(booking.appointment_date)} at ${normalizeTimeStr(booking.appointment_time)} cannot be confirmed.\n\nWould you like to reschedule? Reply here with your preferred date and time.`,
@@ -575,7 +575,7 @@ async function handleCancelById(appointmentId, adminChatId, reason = '') {
       const { sendWhatsAppMessage } = require('../../jobs/reminders');
       patientNotified = (await sendWhatsAppMessage(
         booking.customer_phone,
-        `Hi ${booking.customer_name}, we're very sorry — your ${booking.service} appointment on ${booking.appointment_date} at ${String(booking.appointment_time).slice(0, 5)} has been cancelled by the clinic.${reason ? ' Reason: ' + reason + '.' : ''}\n\nReply here and we'll help you find a new time.`,
+        `Hi ${booking.customer_name}, we're very sorry, your ${booking.service} appointment on ${booking.appointment_date} at ${String(booking.appointment_time).slice(0, 5)} has been cancelled by the clinic.${reason ? ' Reason: ' + reason + '.' : ''}\n\nReply here and we'll help you find a new time.`,
         await resolveD360ApiKey(booking.client_id) // v2.5.6 (F1)
       )) === true;
     } catch (notifyErr) {

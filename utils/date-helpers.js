@@ -149,8 +149,8 @@ function annotateDateConsistency(message) {
   if (!actual) return { text: message, found: false, consistent: null };
   const consistent = actual.toLowerCase() === claimedWeekday;
   const note = consistent
-    ? `[SYSTEM DATE CHECK — authoritative, do NOT re-verify: "${m[0]}" is consistent. ${iso} is a ${actual}. Just answer the patient.]`
-    : `[SYSTEM DATE CHECK — authoritative, do NOT re-verify: the patient wrote "${m[0]}" but ${iso} is actually a ${actual}. The DATE is what matters — answer for ${iso} (${actual}) or ask which they meant. NEVER state a different weekday than this check.]`;
+    ? `[SYSTEM DATE CHECK, authoritative, do NOT re-verify: "${m[0]}" is consistent. ${iso} is a ${actual}. Just answer the patient.]`
+    : `[SYSTEM DATE CHECK, authoritative, do NOT re-verify: the patient wrote "${m[0]}" but ${iso} is actually a ${actual}. The DATE is what matters, answer for ${iso} (${actual}) or ask which they meant. NEVER state a different weekday than this check.]`;
   return { text: `${message}\n\n${note}`, found: true, consistent };
 }
 
@@ -166,7 +166,7 @@ function getSGDateContext(daysAhead = 14) {
   const today = getTodaySG(); // YYYY-MM-DD, SG wall-clock
   const lines = [
     `Today (Singapore): ${formatDateStrDisplay(today)} (${today}).`,
-    `Upcoming dates — use THIS table for ALL day-of-week reasoning; never compute or "correct" a weekday yourself:`,
+    `Upcoming dates, use THIS table for ALL day-of-week reasoning; never compute or "correct" a weekday yourself:`,
   ];
   for (let i = 1; i <= daysAhead; i++) {
     const ds = addDaysToDateStr(today, i);

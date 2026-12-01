@@ -132,7 +132,7 @@ async function notifyBookingDetailsUpdated(oldApptRaw, newApptRaw, clinicConfig)
     ``,
     newAppt.phone !== oldAppt.phone
       ? `⚠️ Future patient messages will go to the NEW number. Reply here if this looks wrong.`
-      : `_No schedule change — booking status unchanged._`,
+      : `_No schedule change, booking status unchanged._`,
     ``,
     `_Updated: ${formatTimeSG(new Date())}_`,
   ].join('\n');
@@ -141,7 +141,7 @@ async function notifyBookingDetailsUpdated(oldApptRaw, newApptRaw, clinicConfig)
   if (clinicId) {
     await sendClinicNotification(clinicId, message);
   } else {
-    console.warn('[BOOKING_NOTIFY] notifyBookingDetailsUpdated called without clinicId — sending admin-only');
+    console.warn('[BOOKING_NOTIFY] notifyBookingDetailsUpdated called without clinicId, sending admin-only');
     await sendAdminOnly(message);
   }
 }
@@ -223,7 +223,7 @@ async function notifyBookingCancelled(appointment, clinicConfig, reason = '') {
   if (clinicId) {
     await sendClinicNotification(clinicId, message);
   } else {
-    console.warn('[BOOKING_NOTIFY] notifyBookingCancelled called without clinicId — sending admin-only');
+    console.warn('[BOOKING_NOTIFY] notifyBookingCancelled called without clinicId, sending admin-only');
     await sendAdminOnly(message);
   }
 }
@@ -260,7 +260,7 @@ async function notifyBookingRescheduled(oldApptRaw, newApptRaw, clinicConfig) {
   if (clinicId) {
     await sendClinicNotification(clinicId, message);
   } else {
-    console.warn('[BOOKING_NOTIFY] notifyBookingRescheduled called without clinicId — sending admin-only');
+    console.warn('[BOOKING_NOTIFY] notifyBookingRescheduled called without clinicId, sending admin-only');
     await sendAdminOnly(message);
   }
 }
@@ -278,7 +278,7 @@ async function sendWeeklyRoundup(clinicConfig, supabase) {
   
   // SECURITY: Must have clinicId to scope notification correctly
   if (!clinicId) {
-    console.error('[BOOKING_NOTIFY] sendWeeklyRoundup called without clinicId — aborting');
+    console.error('[BOOKING_NOTIFY] sendWeeklyRoundup called without clinicId, aborting');
     return;
   }
   
@@ -322,7 +322,7 @@ async function sendWeeklyRoundup(clinicConfig, supabase) {
   const lines = [
     `📅 *WEEKLY BOOKING ROUNDUP*`,
     `🏥 ${escapeMarkdown(clinicConfig.clinic_name || 'Your Clinic')}`,
-    `📆 ${formatDateSG(todayStr)} — ${formatDateSG(nextWeekStr)}`,
+    `📆 ${formatDateSG(todayStr)} - ${formatDateSG(nextWeekStr)}`,
     ``,
     `*Total: ${appointments.length} appointment${appointments.length !== 1 ? 's' : ''}*`,
     `✅ Confirmed: ${appointments.filter(a => a.status === 'confirmed').length}`,
@@ -337,7 +337,7 @@ async function sendWeeklyRoundup(clinicConfig, supabase) {
       const statusEmoji = appt.status === 'confirmed' ? '✅' : '⏳';
       // v2.4.0: include the phone — the footer tells staff to "/approve
       // <phone>", which is impossible when the roundup never shows one.
-      lines.push(`  ${statusEmoji} ${formatTimeSG(appt.appointment_time)} — ${escapeMarkdown(appt.customer_name || '?')} (${escapeMarkdown(appt.service || 'General')}) · ${escapeMarkdown(appt.customer_phone || 'no phone')}`);
+      lines.push(`  ${statusEmoji} ${formatTimeSG(appt.appointment_time)}, ${escapeMarkdown(appt.customer_name || '?')} (${escapeMarkdown(appt.service || 'General')}) · ${escapeMarkdown(appt.customer_phone || 'no phone')}`);
     }
     lines.push('');
   }
@@ -423,7 +423,7 @@ async function sendDailyClosingSummary(clinicConfig, supabase) {
   
   // SECURITY: Must have clinicId to scope notification correctly
   if (!clinicId) {
-    console.error('[BOOKING_NOTIFY] sendDailyClosingSummary called without clinicId — aborting');
+    console.error('[BOOKING_NOTIFY] sendDailyClosingSummary called without clinicId, aborting');
     return;
   }
   
@@ -454,19 +454,19 @@ async function sendDailyClosingSummary(clinicConfig, supabase) {
   
   if (!bookings || bookings.length === 0) {
     message = [
-      `📅 *Tomorrow's Schedule — ${dayName}, ${dateStr}*`,
+      `📅 *Tomorrow's Schedule, ${dayName}, ${dateStr}*`,
       `🏥 ${escapeMarkdown(clinicName)}`,
       ``,
       `No bookings scheduled for tomorrow.`,
       ``,
-      `_Clinic closing summary — have a good evening!_`,
+      `_Clinic closing summary, have a good evening!_`,
     ].join('\n');
   } else {
     const confirmedCount = bookings.filter(b => b.status === 'confirmed').length;
     const pendingCount = bookings.filter(b => b.status === 'pending').length;
     
     const lines = [
-      `📅 *Tomorrow's Schedule — ${dayName}, ${dateStr}*`,
+      `📅 *Tomorrow's Schedule, ${dayName}, ${dateStr}*`,
       `🏥 ${escapeMarkdown(clinicName)}`,
       ``,
       `*${bookings.length} appointment${bookings.length !== 1 ? 's' : ''}*${confirmedCount > 0 ? ` (${confirmedCount} confirmed)` : ''}${pendingCount > 0 ? ` (${pendingCount} pending)` : ''}`,
@@ -484,7 +484,7 @@ async function sendDailyClosingSummary(clinicConfig, supabase) {
       const timeStr = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}-${String(endH).padStart(2,'0')}:${String(endM).padStart(2,'0')}`;
       
       const statusEmoji = b.status === 'confirmed' ? '✅' : '⏳';
-      lines.push(`${statusEmoji} ${timeStr} — ${escapeMarkdown(b.customer_name || '?')} — ${escapeMarkdown(b.service || 'General')}`);
+      lines.push(`${statusEmoji} ${timeStr}, ${escapeMarkdown(b.customer_name || '?')}, ${escapeMarkdown(b.service || 'General')}`);
     }
     
     if (pendingCount > 0) {
@@ -690,7 +690,7 @@ async function handlePatientConfirmAlternative(bookingId) {
         `🩺 ${escapeMarkdown(booking.service || 'General consultation')}\n\n` +
         `Booking confirmed.` +
         (calendarSynced ? '\n✓ Synced to Google Calendar' : '\n⚠ Calendar not synced') +
-        (timeParsed ? '' : `\n⚠ Could not parse "${escapeMarkdown(altTime)}" into a date/time — booking kept its original slot; please verify manually.`),
+        (timeParsed ? '' : `\n⚠ Could not parse "${escapeMarkdown(altTime)}" into a date/time, booking kept its original slot; please verify manually.`),
         { includeAdmin: true }
       );
     }
@@ -815,7 +815,7 @@ async function notifyBookingStall(clinicConfig, patientPhone, messageText, reaso
   const masked = phone.length > 4 ? `•••${phone.slice(-4)}` : phone;
   const snippet = escapeMarkdown(String(messageText || '').substring(0, 120));
   const message = [
-    `⚠️ *BOT STALL — patient needs follow-up*`,
+    `⚠️ *BOT STALL, patient needs follow-up*`,
     ``,
     `👤 ${masked}`,
     `💬 "${snippet}"`,

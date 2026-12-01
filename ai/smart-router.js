@@ -62,7 +62,7 @@ async function checkPendingAlternative(patientPhone, clientId) {
     // fallback, broken row), alternative-confirmations died invisibly and the
     // message fell through to the AI. Fail-closed stays; now it's loud.
     if (!clientId) {
-      console.warn('[SMART_ROUTER] checkPendingAlternative called without clinic id — STEP 0 skipped (fail-closed)');
+      console.warn('[SMART_ROUTER] checkPendingAlternative called without clinic id, STEP 0 skipped (fail-closed)');
       return null;
     }
     const db = require('../supabase/client');
@@ -146,7 +146,7 @@ async function routeMessage(message, clinicConfig, patientPhone = null, conversa
       if (!v.ok) {
         const { formatBookingDateTime } = require('../utils/date-helpers');
         return {
-          text: `I'm sorry, ${formatBookingDateTime(valDate, valTime)} won't work — ${v.reason}. Could you suggest another day or time?`,
+          text: `I'm sorry, ${formatBookingDateTime(valDate, valTime)} won't work, ${v.reason}. Could you suggest another day or time?`,
           source: 'hardcoded',
           cost_saved: 1,
           latency_ms: Date.now() - startTime
@@ -294,7 +294,7 @@ async function routeMessage(message, clinicConfig, patientPhone = null, conversa
     // e.g., "Next Tue at 9pm for both treatments" → should start booking flow
     const fields = extractBookingFields(message, clinicConfig?.config?.services || []);
     if (fields.date && (fields.time || fields.treatment)) {
-      console.log(`[SMART_ROUTER] Message has booking fields (date+${fields.time ? 'time' : 'treatment'}) but intent was '${primaryIntent.intent}' — routing to booking flow`);
+      console.log(`[SMART_ROUTER] Message has booking fields (date+${fields.time ? 'time' : 'treatment'}) but intent was '${primaryIntent.intent}', routing to booking flow`);
       return await startBookingFlow(message, clinicConfig, patientPhone, conversationHistory, startTime);
     }
     // NEW: If message contains treatment + soft booking words ("would like", "want to", "like to do", "do a"), 
@@ -302,7 +302,7 @@ async function routeMessage(message, clinicConfig, patientPhone = null, conversa
     const lowerMsg = message.toLowerCase();
     const softBookingWords = ['would like', 'want to', 'wanna', 'like to', 'interested in', 'thinking of', 'planning to', 'do a', 'get a', 'have a', 'do some', 'get some'];
     if (fields.treatment && softBookingWords.some(w => lowerMsg.includes(w))) {
-      console.log(`[SMART_ROUTER] Message has treatment + soft booking words but intent was '${primaryIntent.intent}' — routing to booking flow`);
+      console.log(`[SMART_ROUTER] Message has treatment + soft booking words but intent was '${primaryIntent.intent}', routing to booking flow`);
       return await startBookingFlow(message, clinicConfig, patientPhone, conversationHistory, startTime);
     }
     return await routeToOpenAI(message, clinicConfig, conversationHistory, matchedIntents, startTime);
@@ -343,7 +343,7 @@ async function routeMessage(message, clinicConfig, patientPhone = null, conversa
       
       const { getTreatmentInfoCard } = require('./whatsapp-interactive');
       return {
-        text: `*${matchedService.name}* — ${matchedService.price || ''} ${matchedService.duration ? matchedService.duration + 'min' : ''}\n\n${matchedService.description || 'Tap an option to proceed.'}`,
+        text: `*${matchedService.name}*, ${matchedService.price || ''} ${matchedService.duration ? matchedService.duration + 'min' : ''}\n\n${matchedService.description || 'Tap an option to proceed.'}`,
         source: 'hardcoded',
         intents: ['treatment_info'],
         cost_saved: 1,
@@ -562,14 +562,14 @@ async function startEditBookingFlow(message, clinicConfig, patientPhone, convers
       name: appt.customer_name,
       phone: appt.customer_phone,
     };
-    const contextLine = `Your next booking is ${formatDateStrDisplay(appt.appointment_date)} at ${normalizeTimeStr(appt.appointment_time)}hrs — ${treatments.join(' + ') || appt.service}.`;
+    const contextLine = `Your next booking is ${formatDateStrDisplay(appt.appointment_date)} at ${normalizeTimeStr(appt.appointment_time)}hrs, ${treatments.join(' + ') || appt.service}.`;
 
     // v2.3.5: detail-edit phrases ("edit my handphone number") skip the menu —
     // the patient already told us WHAT they want to change.
     if (opts.directNamePhone) {
       setState(patientPhone, BOOKING_STATES.AWAITING_NAMEPHONE, editStateData);
       return {
-        text: `${contextLine}\n\nPlease provide your updated name and phone number (e.g., "Tom Hands, 81234567") — if only one is changing, just give me that one.`,
+        text: `${contextLine}\n\nPlease provide your updated name and phone number (e.g. "Tom Hands, 81234567"), if only one is changing, just give me that one.`,
         source: 'hardcoded',
         intents: ['edit_booking'],
         cost_saved: 1,
@@ -601,7 +601,7 @@ async function handleConfirmationYes(message, clinicConfig, patientPhone, conver
   const lastAiMessage = conversationHistory[conversationHistory.length - 1]?.ai?.toLowerCase() || '';
   
   // CHANGE/EDIT OFFER takes precedence: "Would you like to make any changes
-  // to this?" — a "yes" here means EDIT the existing booking, not book anew.
+  // to this?", a "yes" here means EDIT the existing booking, not book anew.
   const isChangeOffer = lastAiMessage.includes('make any changes') || lastAiMessage.includes('make changes')
     || lastAiMessage.includes('change your') || lastAiMessage.includes('change the') || lastAiMessage.includes('change this')
     || lastAiMessage.includes('edit') || lastAiMessage.includes('reschedule') || lastAiMessage.includes('modify');
@@ -629,7 +629,7 @@ async function handleConfirmationYes(message, clinicConfig, patientPhone, conver
     const services = clinicConfig.config?.services || [];
     const serviceList = services.map(s => {
       const price = s.price ? ` (${s.price}${s.price_unit ? '/' + s.price_unit : ''})` : '';
-      const duration = s.duration ? ` — ${s.duration}min${s.duration > 1 ? 's' : ''}` : '';
+      const duration = s.duration ? `, ${s.duration}min${s.duration > 1 ? 's' : ''}` : '';
       const desc = s.description ? `: ${s.description}` : '';
       return `• ${s.name}${price}${duration}${desc}`;
     }).join('\n');
@@ -646,7 +646,7 @@ async function handleConfirmationYes(message, clinicConfig, patientPhone, conver
     const services = clinicConfig.config?.services || [];
     const serviceList = services.map(s => {
       const price = s.price ? ` (${s.price}${s.price_unit ? '/' + s.price_unit : ''})` : '';
-      const duration = s.duration ? ` — ${s.duration}min${s.duration > 1 ? 's' : ''}` : '';
+      const duration = s.duration ? `, ${s.duration}min${s.duration > 1 ? 's' : ''}` : '';
       const desc = s.description ? `: ${s.description}` : '';
       return `• ${s.name}${price}${duration}${desc}`;
     }).join('\n');
@@ -686,7 +686,7 @@ function handleClarification(message, clinicConfig, patientPhone, conversationHi
   
   const serviceList = services.map(s => {
     const price = s.price ? ` (${s.price}${s.price_unit ? '/' + s.price_unit : ''})` : '';
-    const duration = s.duration ? ` — ${s.duration}min${s.duration > 1 ? 's' : ''}` : '';
+    const duration = s.duration ? `, ${s.duration}min${s.duration > 1 ? 's' : ''}` : '';
     const desc = s.description ? `: ${s.description}` : '';
     return `• ${s.name}${price}${duration}${desc}`;
   }).join('\n');
@@ -826,14 +826,14 @@ async function startBookingFlow(message, clinicConfig, patientPhone, conversatio
         const { validateBookingSlot } = require('./availability-engine');
         const gate = await validateBookingSlot(clinicConfig.id, fields.date, fields.time, clinicConfig.config?.appointment_duration_minutes || 60, clinicConfig);
         if (!gate.ok) {
-          console.log(`[START_BOOKING] date+time gate BLOCKED — ${fields.date} ${fields.time}: ${gate.reason}`);
+          console.log(`[START_BOOKING] date+time gate BLOCKED, ${fields.date} ${fields.time}: ${gate.reason}`);
           return await slotRefusalResponse(clinicConfig, patientPhone, fields.date, fields.time, treatmentNames, gate, startTime);
         }
       } catch (gateErr) {
         console.error('[START_BOOKING] date+time gate failed (fail-open):', gateErr.message);
         try {
           const { notifyAdmin } = require('../monitoring/audit-system');
-          await notifyAdmin(`⚠️ Booking gate ERROR (fail-open) — date+time pre-check threw for clinic ${clinicConfig.id} on ${fields.date} ${fields.time}: ${gateErr.message}`);
+          await notifyAdmin(`⚠️ Booking gate ERROR (fail-open), date+time pre-check threw for clinic ${clinicConfig.id} on ${fields.date} ${fields.time}: ${gateErr.message}`);
         } catch { /* alerting must never break booking */ }
       }
       setState(patientPhone, BOOKING_STATES.AWAITING_TREATMENT, { date: fields.date, time: fields.time });
@@ -860,14 +860,14 @@ async function startBookingFlow(message, clinicConfig, patientPhone, conversatio
         // v2.4.0: day has no room (closed / holiday / blocked / capped) —
         // refuse honestly with next-date buttons instead of "noted ✓", which
         // previously invited the patient to type a time into a dead day.
-        console.log(`[START_BOOKING] date gate BLOCKED — ${fields.date}: ${avail.reason || 'no slots'}`);
+        console.log(`[START_BOOKING] date gate BLOCKED, ${fields.date}: ${avail.reason || 'no slots'}`);
         return await slotRefusalResponse(clinicConfig, patientPhone, fields.date, null, treatmentNames,
           { reason: avail.reason || `${fields.date} is fully booked` }, startTime);
       } catch (availErr) {
         console.error(`[START_BOOKING] getAvailableSlots error: ${availErr.message}`);
         try {
           const { notifyAdmin } = require('../monitoring/audit-system');
-          await notifyAdmin(`⚠️ Booking gate ERROR (fail-open) — day-level availability check threw for clinic ${clinicConfig.id} on ${fields.date}: ${availErr.message}`);
+          await notifyAdmin(`⚠️ Booking gate ERROR (fail-open), day-level availability check threw for clinic ${clinicConfig.id} on ${fields.date}: ${availErr.message}`);
         } catch { /* alerting must never break booking */ }
       }
       return { text: `${require('../utils/date-helpers').formatDateStrDisplay(fields.date)} noted ✓ What time would you prefer?`, source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
@@ -880,7 +880,7 @@ async function startBookingFlow(message, clinicConfig, patientPhone, conversatio
       const { getAvailableSlots } = require('./availability-engine');
       const avail = await getAvailableSlots(clinicConfig.id, fields.date, treatmentNames, clinicConfig);
       if (!avail.available || avail.slots.length === 0) {
-        console.log(`[START_BOOKING] date-only gate BLOCKED — ${fields.date}: ${avail.reason || 'no slots'}`);
+        console.log(`[START_BOOKING] date-only gate BLOCKED, ${fields.date}: ${avail.reason || 'no slots'}`);
         return await slotRefusalResponse(clinicConfig, patientPhone, fields.date, null, treatmentNames,
           { reason: avail.reason || `${fields.date} is fully booked` }, startTime);
       }
@@ -888,7 +888,7 @@ async function startBookingFlow(message, clinicConfig, patientPhone, conversatio
       console.error(`[START_BOOKING] date-only availability check error (fail-open): ${availErr.message}`);
       try {
         const { notifyAdmin } = require('../monitoring/audit-system');
-        await notifyAdmin(`⚠️ Booking gate ERROR (fail-open) — date-only availability check threw for clinic ${clinicConfig.id} on ${fields.date}: ${availErr.message}`);
+        await notifyAdmin(`⚠️ Booking gate ERROR (fail-open), date-only availability check threw for clinic ${clinicConfig.id} on ${fields.date}: ${availErr.message}`);
       } catch { /* alerting must never break booking */ }
     }
     return { text: `${require('../utils/date-helpers').formatDateStrDisplay(fields.date)} noted ✓ What time would you prefer?`, source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
@@ -912,7 +912,7 @@ async function startBookingFlow(message, clinicConfig, patientPhone, conversatio
       const dateOptions = await getNextAvailableDates(clinicConfig.id, treatmentNames, clinicConfig, 3);
       if (dateOptions.length > 0) {
         return {
-          text: `${treatmentNames.length > 1 ? treatmentNames.join(' + ') : primaryTreatment} — lovely choice! When would you like to come in?`,
+          text: `${treatmentNames.length > 1 ? treatmentNames.join(' + ') : primaryTreatment}, lovely choice! When would you like to come in?`,
           source: 'hardcoded',
           cost_saved: 1,
           latency_ms: Date.now() - startTime,
@@ -922,7 +922,7 @@ async function startBookingFlow(message, clinicConfig, patientPhone, conversatio
     } catch (availErr) {
       console.error(`[START_BOOKING] getNextAvailableDates error (treatment=${primaryTreatment}): ${availErr.message}`);
     }
-    return { text: `${treatmentNames.length > 1 ? treatmentNames.join(' + ') : primaryTreatment} — lovely choice! Which date works for you? (e.g., 'next Tuesday' or 'July 15')`, source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
+    return { text: `${treatmentNames.length > 1 ? treatmentNames.join(' + ') : primaryTreatment}, lovely choice! Which date works for you? (e.g. 'next Tuesday' or 'July 15')`, source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
   }
 
   // No fields extracted — v2.3.1: SERVICE FIRST, then date, then time.
@@ -950,7 +950,7 @@ function slotRejectReason(dateStr, timeStr, v) {
     return `Sorry, we're closed on ${dayName}s.`;
   }
   if (timeStr && v?.openTime && v?.closeTime) {
-    const baseMsg = `Sorry, our hours on ${displayDate} are ${v.openTime}–${v.closeTime} — ${timeStr} won't work.`;
+    const baseMsg = `Sorry, our hours on ${displayDate} are ${v.openTime}–${v.closeTime}, ${timeStr} won't work.`;
     // v2.3.2: duration overrun — name the actual latest start, not just failure
     if (v.latestStart) return `${baseMsg} A ${v.durationMin}-min session would need to start by ${v.latestStart}.`;
     return baseMsg;
@@ -985,7 +985,7 @@ function totalDurationFor(treatmentNames, services) {
  * One-line, duration-aware summary of the day's bookable windows (v2.3.3,
  * [BOTH]). getAvailableSlots slots are already duration-aware, so the windows
  * only cover starts where the FULL session fits — replacing the old bare
- * "🕐 09:00 – 19:00" header that showed clinic hours, not real openings.
+ * "🕐 09:00 - 19:00" header that showed clinic hours, not real openings.
  */
 function windowsLineFor(slots, treatmentNames, services) {
   const { compactSlotWindows } = require('./availability-engine');
@@ -1066,7 +1066,7 @@ function validateBookingTime(dateStr, timeStr, operatingHours, durationMin = 0) 
       closeTime: dayEntry.close_time,
       durationMin: dur || undefined,
       latestStart: overrun ? toHHMM(closeMin - dur) : undefined,
-      reason: isOpen ? null : (reqMin < openMin ? `We open at ${dayEntry.open_time}` : (overrun ? `A ${dur}-min session would need to start by ${toHHMM(closeMin - dur)} — we close at ${dayEntry.close_time}` : `We close at ${dayEntry.close_time}`))
+      reason: isOpen ? null : (reqMin < openMin ? `We open at ${dayEntry.open_time}` : (overrun ? `A ${dur}-min session would need to start by ${toHHMM(closeMin - dur)}, we close at ${dayEntry.close_time}` : `We close at ${dayEntry.close_time}`))
     };
   } catch {
     return { isOpen: true, openTime: dayEntry.open_time, closeTime: dayEntry.close_time };
@@ -1273,7 +1273,7 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
     }
     if (isDenial(message)) {
       resetIdle(patientPhone);
-      return { text: "No problem — I've dropped that booking. If you'd like to start fresh, just say so.", source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
+      return { text: "No problem, I've dropped that booking. If you'd like to start fresh, just say so.", source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
     }
     // Restore the suspended flow exactly as it was
     setState(patientPhone, suspended.state, { ...(suspended.data || {}) });
@@ -1488,12 +1488,12 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
   // Bare denial mid-flow ("no", "nope", "nah") also exits — EXCEPT where "no"
   // carries specific meaning: AWAITING_CONFIRMATION (no → edit menu) and
   // BOOKING_OFFERED (own denial handling). A denial carrying new booking
-  // details ("no, not Friday — Saturday") keeps the flow alive.
+  // details ("no, not Friday, Saturday") keeps the flow alive.
   if (isDenial(message) && !fields.date && !fields.time &&
       currentState.state !== BOOKING_STATES.AWAITING_CONFIRMATION &&
       currentState.state !== BOOKING_STATES.BOOKING_OFFERED) {
     resetIdle(patientPhone);
-    return { text: "No problem — I've stopped that booking. If you'd like anything else, just say so.", source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
+    return { text: "No problem, I've stopped that booking. If you'd like anything else, just say so.", source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
   }
 
   // ── OFF-TOPIC ESCAPE: patient changed the subject mid-flow ───────────
@@ -1568,7 +1568,7 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
         const svcNames = (Array.isArray(d.treatments) && d.treatments.length ? d.treatments : (d.treatment ? [d.treatment] : [])).join(' + ');
         let wlText;
         if (!waitlistEnabledFor(clinicConfig)) {
-          wlText = `Our waitlist isn't open right now — let's find you a slot instead.`;
+          wlText = `Our waitlist isn't open right now, let's find you a slot instead.`;
         } else {
           try {
             const { supabase } = require('../supabase/client');
@@ -1594,11 +1594,11 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
             if (svcNames) bits.push(svcNames);
             const forWhat = bits.length ? ` for ${bits.join(' · ')}` : '';
             wlText = dupe
-              ? `You're already on our waitlist${forWhat} — I'll WhatsApp you the moment a slot opens. 🙌`
-              : `Done — you're on our waitlist${forWhat}. I'll WhatsApp you the moment a slot opens. 🙌`;
+              ? `You're already on our waitlist${forWhat}, I'll WhatsApp you the moment a slot opens. 🙌`
+              : `Done, you're on our waitlist${forWhat}. I'll WhatsApp you the moment a slot opens. 🙌`;
           } catch (wlEx) {
             console.error(`[BOOKING_FLOW] Waitlist insert failed: ${wlEx.message}`);
-            wlText = `I couldn't add you to the waitlist just now — please try again in a moment.`;
+            wlText = `I couldn't add you to the waitlist just now, please try again in a moment.`;
           }
         }
         resetIdle(patientPhone);
@@ -1611,7 +1611,7 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
         };
       }
       if (escapeIntent) {
-        console.log(`[BOOKING_FLOW] Off-topic '${escapeIntent.intent}' in state ${currentState.state} — suspending booking, answering, will offer resume`);
+        console.log(`[BOOKING_FLOW] Off-topic '${escapeIntent.intent}' in state ${currentState.state}, suspending booking, answering, will offer resume`);
         // SUSPEND, don't destroy: answer the question, then offer to pick the
         // booking up exactly where the patient left off (Ash, v2.1.8).
         // Order matters: resetIdle BEFORE the recursive routeMessage call so
@@ -1794,14 +1794,14 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
           const { validateBookingSlot } = require('./availability-engine');
           const gate = await validateBookingSlot(clinicConfig.id, data.date, data.time, clinicConfig.config?.appointment_duration_minutes || 60, clinicConfig);
           if (!gate.ok) {
-            console.log(`[AWAITING_DATE] slot gate BLOCKED — ${data.date} ${data.time}: ${gate.reason}`);
+            console.log(`[AWAITING_DATE] slot gate BLOCKED, ${data.date} ${data.time}: ${gate.reason}`);
             return await slotRefusalResponse(clinicConfig, patientPhone, data.date, data.time, existingTreatments, gate, startTime);
           }
         } catch (gateErr) {
           console.error('[AWAITING_DATE] slot gate failed (fail-open):', gateErr.message);
           try {
             const { notifyAdmin } = require('../monitoring/audit-system');
-            await notifyAdmin(`⚠️ Booking gate ERROR (fail-open) — date-state slot check threw for clinic ${clinicConfig.id} on ${data.date} ${data.time}: ${gateErr.message}`);
+            await notifyAdmin(`⚠️ Booking gate ERROR (fail-open), date-state slot check threw for clinic ${clinicConfig.id} on ${data.date} ${data.time}: ${gateErr.message}`);
           } catch { /* alerting must never break booking */ }
         }
         setState(patientPhone, BOOKING_STATES.AWAITING_TREATMENT, { date: data.date, time: data.time });
@@ -1858,7 +1858,7 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
         const { getAvailableSlots: _getSlotsDay } = require('./availability-engine');
         const dayAvail = await _getSlotsDay(clinicConfig.id, data.date, existingTreatments, clinicConfig);
         if (!dayAvail.available || dayAvail.slots.length === 0) {
-          console.log(`[AWAITING_DATE] day gate BLOCKED — ${data.date}: ${dayAvail.reason || 'no slots'}`);
+          console.log(`[AWAITING_DATE] day gate BLOCKED, ${data.date}: ${dayAvail.reason || 'no slots'}`);
           return await slotRefusalResponse(clinicConfig, patientPhone, data.date, null, existingTreatments,
             { reason: dayAvail.reason || `${data.date} is fully booked` }, startTime);
         }
@@ -1866,7 +1866,7 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
         console.error(`[AWAITING_DATE] day-level availability check error (fail-open): ${dayErr.message}`);
         try {
           const { notifyAdmin } = require('../monitoring/audit-system');
-          await notifyAdmin(`⚠️ Booking gate ERROR (fail-open) — day-level check threw for clinic ${clinicConfig.id} on ${data.date}: ${dayErr.message}`);
+          await notifyAdmin(`⚠️ Booking gate ERROR (fail-open), day-level check threw for clinic ${clinicConfig.id} on ${data.date}: ${dayErr.message}`);
         } catch { /* alerting must never break booking */ }
       }
       return { text: `${data.date} works. What time would you prefer?`, source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
@@ -1896,7 +1896,7 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
             };
           }
           // The day filled up since the list was sent — honest refusal.
-          console.log(`[AWAITING_TIME] same-date refresh found no slots — ${fields.date}: ${refreshAvail.reason || 'none'}`);
+          console.log(`[AWAITING_TIME] same-date refresh found no slots, ${fields.date}: ${refreshAvail.reason || 'none'}`);
           return await slotRefusalResponse(clinicConfig, patientPhone, fields.date, null, refreshTx,
             { reason: refreshAvail.reason || `${fields.date} is fully booked` }, startTime);
         } catch (rfErr) {
@@ -1918,7 +1918,7 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
           const { getAvailableSlots: _getSlotsNewDay } = require('./availability-engine');
           const newDayAvail = await _getSlotsNewDay(clinicConfig.id, fields.date, mergedTx, clinicConfig);
           if (!newDayAvail.available || newDayAvail.slots.length === 0) {
-            console.log(`[AWAITING_TIME] date-change day gate BLOCKED — ${fields.date}: ${newDayAvail.reason || 'no slots'}`);
+            console.log(`[AWAITING_TIME] date-change day gate BLOCKED, ${fields.date}: ${newDayAvail.reason || 'no slots'}`);
             return await slotRefusalResponse(clinicConfig, patientPhone, fields.date, null, mergedTx,
               { reason: newDayAvail.reason || `${fields.date} is fully booked` }, startTime);
           }
@@ -1926,10 +1926,10 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
           console.error(`[AWAITING_TIME] date-change day check error (fail-open): ${dcErr.message}`);
           try {
             const { notifyAdmin } = require('../monitoring/audit-system');
-            await notifyAdmin(`⚠️ Booking gate ERROR (fail-open) — date-change check threw for clinic ${clinicConfig.id} on ${fields.date}: ${dcErr.message}`);
+            await notifyAdmin(`⚠️ Booking gate ERROR (fail-open), date-change check threw for clinic ${clinicConfig.id} on ${fields.date}: ${dcErr.message}`);
           } catch { /* alerting must never break booking */ }
         }
-        return { text: `Got it — ${fmtDateChange(fields.date)}. What time would you prefer?`, source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
+        return { text: `Got it, ${fmtDateChange(fields.date)}. What time would you prefer?`, source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
       }
       if (!data.time) {
         // Persist any freshly-stated treatment so nothing the patient says is dropped
@@ -2151,7 +2151,7 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
         if (matchedServices.length === 1 && allSelected.length === 1) {
           const { getTreatmentInfoCard } = require('./whatsapp-interactive');
           return {
-            text: `*${matchedServices[0].name}* — ${matchedServices[0].price || ''} ${matchedServices[0].duration ? matchedServices[0].duration + 'min' : ''}\n\n${matchedServices[0].description || 'Tap an option to proceed.'}`,
+            text: `*${matchedServices[0].name}*, ${matchedServices[0].price || ''} ${matchedServices[0].duration ? matchedServices[0].duration + 'min' : ''}\n\n${matchedServices[0].description || 'Tap an option to proceed.'}`,
             source: 'hardcoded',
             intents: ['treatment_info'],
             cost_saved: 1,
@@ -2361,7 +2361,7 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
         setState(patientPhone, BOOKING_STATES.AWAITING_NAMEPHONE, editData);
         return {
           // v2.3.6: same copy as the direct edit-details path (line ~561)
-          text: `Please provide your updated name and phone number (e.g., "Tom Hands, 81234567") — if only one is changing, just give me that one.`,
+          text: `Please provide your updated name and phone number (e.g. "Tom Hands, 81234567"), if only one is changing, just give me that one.`,
           source: 'hardcoded',
           cost_saved: 1,
           latency_ms: Date.now() - startTime
@@ -2383,7 +2383,7 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
       const cancelWords = ['cancel', 'nevermind', 'never mind', 'forget it', 'stop'];
       if (cancelWords.some(w => msgLower === w || msgLower.startsWith(w + ' '))) {
         resetIdle(patientPhone);
-        return { text: `No problem — I've cancelled that booking. Anything else I can help with?`, source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
+        return { text: `No problem, I've cancelled that booking. Anything else I can help with?`, source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
       }
 
       const candidate = extractValidName(message, services);
@@ -2407,7 +2407,7 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
       const cancelWords = ['cancel', 'nevermind', 'never mind', 'forget it', 'stop'];
       if (cancelWords.some(w => msgLower === w || msgLower.startsWith(w + ' '))) {
         resetIdle(patientPhone);
-        return { text: `No problem — I've cancelled that change. Anything else I can help with?`, source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
+        return { text: `No problem, I've cancelled that change. Anything else I can help with?`, source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
       }
 
       // Normalize input: replace line breaks, commas, semicolons, dashes, colons with spaces
@@ -2553,7 +2553,7 @@ async function startConsultQuickBook(clinicConfig, patientPhone, conversationHis
       const { getTimeSlotButtons } = require('./whatsapp-interactive');
       const avail = await getAvailableSlots(clinicConfig.id, merged.date, treatmentNames, clinicConfig);
       if (avail.available && avail.slots.length > 0) {
-        const qcBody = `Great — ${svc.name} it is. Here are available times on ${merged.date}:${windowsLineFor(avail.slots, treatmentNames, clinicConfig.config?.services || clinicConfig.services) || `\n🕐 ${avail.operatingHours}`}`;
+        const qcBody = `Great, ${svc.name} it is. Here are available times on ${merged.date}:${windowsLineFor(avail.slots, treatmentNames, clinicConfig.config?.services || clinicConfig.services) || `\n🕐 ${avail.operatingHours}`}`;
         return { ...base,
           text: qcBody,
           whatsappInteractive: getTimeSlotButtons(avail.slots, avail.operatingHours, qcBody, merged.date) };
@@ -2561,7 +2561,7 @@ async function startConsultQuickBook(clinicConfig, patientPhone, conversationHis
     } catch (e) {
       console.error(`[QUICK_CONSULT] getAvailableSlots error: ${e.message}`);
     }
-    return { ...base, text: `Great — ${svc.name} it is. What time on ${merged.date} works for you?` };
+    return { ...base, text: `Great, ${svc.name} it is. What time on ${merged.date} works for you?` };
   }
   setState(patientPhone, BOOKING_STATES.AWAITING_DATE, merged);
   const priceBit = [svc.price, svc.duration ? `${svc.duration} min` : null].filter(Boolean).join(', ');
@@ -2594,13 +2594,13 @@ async function startConsultQuickBook(clinicConfig, patientPhone, conversationHis
     const dateOptions = await getNextAvailableDates(clinicConfig.id, treatmentNames, clinicConfig, 3);
     if (dateOptions.length > 0) {
       return { ...base,
-        text: `Great — ${visitFrame}${priceBit ? ` (${priceBit})` : ''}.\n\nWhich date works for you?`,
+        text: `Great, ${visitFrame}${priceBit ? ` (${priceBit})` : ''}.\n\nWhich date works for you?`,
         whatsappInteractive: getDateButtonOptions(dateOptions) };
     }
   } catch (e) {
     console.error(`[QUICK_CONSULT] getNextAvailableDates error: ${e.message}`);
   }
-  return { ...base, text: `${svc.name} — which date would you like? (e.g. "next Tuesday" or "30 Oct")` };
+  return { ...base, text: `${svc.name}, which date would you like? (e.g. "next Tuesday" or "30 Oct")` };
 }
 
 function showCategorySelection(clinicConfig, startTime) {
@@ -2739,7 +2739,7 @@ async function slotRefusalResponse(clinicConfig, patientPhone, date, time, treat
       if (avail.available && avail.slots.length > 0) {
         const { getTimeSlotButtons } = require('./whatsapp-interactive');
         setState(patientPhone, BOOKING_STATES.AWAITING_TIME, { date, treatment: treatments[0], treatments });
-        const bodyTxt = `Sorry — ${gate.reason} on ${fmtGateDate(date)}.${windowsLineFor(avail.slots, treatments, clinicConfig.config?.services || clinicConfig.services) || `\n🕐 ${avail.operatingHours}`}\n\nPick a time:`;
+        const bodyTxt = `Sorry, ${gate.reason} on ${fmtGateDate(date)}.${windowsLineFor(avail.slots, treatments, clinicConfig.config?.services || clinicConfig.services) || `\n🕐 ${avail.operatingHours}`}\n\nPick a time:`;
         return { ...failBase, text: bodyTxt, whatsappInteractive: getTimeSlotButtons(avail.slots, avail.operatingHours, bodyTxt, date) };
       }
     } catch (altErr) {
@@ -2752,15 +2752,15 @@ async function slotRefusalResponse(clinicConfig, patientPhone, date, time, treat
     const { getDateButtonOptions } = require('./whatsapp-interactive');
     const dateOptions = await getNextAvailableDates(clinicConfig.id, treatments, clinicConfig, 3);
     setState(patientPhone, BOOKING_STATES.AWAITING_DATE, { treatment: treatments[0], treatments });
-    const txt = `Sorry — ${gate.reason}. Here are the next available dates:`;
+    const txt = `Sorry, ${gate.reason}. Here are the next available dates:`;
     if (dateOptions.length > 0) {
       return { ...failBase, text: txt, whatsappInteractive: getDateButtonOptions(dateOptions) };
     }
-    return { ...failBase, text: `Sorry — ${gate.reason}. Please suggest another date.` };
+    return { ...failBase, text: `Sorry, ${gate.reason}. Please suggest another date.` };
   } catch (altErr2) {
     console.error('[CONFIRM_GATE] next-dates alternatives failed:', altErr2.message);
     setState(patientPhone, BOOKING_STATES.AWAITING_DATE, { treatment: treatments[0], treatments });
-    return { ...failBase, text: `Sorry — ${gate.reason}. Which other date works for you?` };
+    return { ...failBase, text: `Sorry, ${gate.reason}. Which other date works for you?` };
   }
 }
 
@@ -2789,17 +2789,17 @@ async function buildConfirmationResponse(clinicConfig, patientPhone, date, time,
     const { validateBookingSlot } = require('./availability-engine');
     const gate = await validateBookingSlot(clinicConfig.id, date, time, totalDuration || 60, clinicConfig);
     if (!gate.ok) {
-      console.log(`[CONFIRM_GATE] BLOCKED — date:${date} time:${time} reason:${gate.reason}`);
+      console.log(`[CONFIRM_GATE] BLOCKED, date:${date} time:${time} reason:${gate.reason}`);
       return await slotRefusalResponse(clinicConfig, patientPhone, date, time, treatments, gate, startTime);
     }
-    console.log(`[CONFIRM_GATE] slot FREE for ${date} ${time} — proceeding to confirmation`);
+    console.log(`[CONFIRM_GATE] slot FREE for ${date} ${time}, proceeding to confirmation`);
   } catch (gateErr) {
     console.error('[CONFIRM_GATE] selection-time validation failed (fail-open):', gateErr.message);
     // v2.4.0: fail-open must never be SILENT — alert so a broken gate is
     // found in minutes, not by a patient booking into a blocked slot.
     try {
       const { notifyAdmin } = require('../monitoring/audit-system');
-      await notifyAdmin(`⚠️ Booking gate ERROR (fail-open) — confirmation gate threw for clinic ${clinicConfig.id} on ${date} ${time}: ${gateErr.message}`);
+      await notifyAdmin(`⚠️ Booking gate ERROR (fail-open), confirmation gate threw for clinic ${clinicConfig.id} on ${date} ${time}: ${gateErr.message}`);
     } catch { /* alerting must never break booking */ }
   }
 
@@ -2915,10 +2915,10 @@ async function attemptBooking(clinicConfig, patientPhone, fields, conversationHi
           ? `The clinic will review and re-confirm the updated details shortly.`
           : `Your booking details are up to date.`;
         const phoneWarning = phoneChanged
-          ? `\n\n📱 Heads up: once the clinic verifies it, future confirmations and reminders will go to your new number (${enteredDigits}) — this chat stays on the current one.`
+          ? `\n\n📱 Heads up: once the clinic verifies it, future confirmations and reminders will go to your new number (${enteredDigits}), this chat stays on the current one.`
           : '';
         return {
-          text: `✅ Done — your booking has been updated:\n\n👤 ${patientName}\n💆 ${serviceNames}\n📅 ${fields.date}\n🕐 ${fields.time}\n\n${reconfirm}${phoneWarning}`,
+          text: `✅ Done, your booking has been updated:\n\n👤 ${patientName}\n💆 ${serviceNames}\n📅 ${fields.date}\n🕐 ${fields.time}\n\n${reconfirm}${phoneWarning}`,
           source: 'hardcoded',
           intents: ['booking_updated'],
           cost_saved: 0.5,
@@ -2962,7 +2962,7 @@ async function attemptBooking(clinicConfig, patientPhone, fields, conversationHi
       appointment_date: fields.date,
       appointment_time: fields.time,
       duration: totalDuration,
-      notes: `Total duration: ${totalDuration}mins.${priceText ? ` Est. total: ${priceText}${priceSum.isRange ? ' (range — final price confirmed at clinic)' : ''}.` : ''} ${notFound.length > 0 ? 'Not found: ' + notFound.join(', ') : ''}`
+      notes: `Total duration: ${totalDuration}mins.${priceText ? ` Est. total: ${priceText}${priceSum.isRange ? ' (range, final price confirmed at clinic)' : ''}.` : ''} ${notFound.length > 0 ? 'Not found: ' + notFound.join(', ') : ''}`
     });
     
     if (result.success) {
@@ -2976,7 +2976,7 @@ async function attemptBooking(clinicConfig, patientPhone, fields, conversationHi
       const bookingRef = result.bookingId || result.id || `PX-${Date.now().toString(36).toUpperCase()}`;
       const priceLine = priceText ? `\n💰 ${priceText}${priceSum.isRange ? ' (final price confirmed at the clinic)' : ''}` : '';
       return {
-        text: `✅ Booking request received!\n\n👤 ${patientName}\n📱 +${String(patientPhone).replace(/^\+/, '')}\n💆 ${serviceNames}${multiNote}\n📅 ${fields.date}\n🕐 ${fields.time}${priceLine}\n\n⏳ The clinic will confirm within 30 minutes — your calendar invite arrives with the confirmation.\n\nRef: ${bookingRef}`,
+        text: `✅ Booking request received!\n\n👤 ${patientName}\n📱 +${String(patientPhone).replace(/^\+/, '')}\n💆 ${serviceNames}${multiNote}\n📅 ${fields.date}\n🕐 ${fields.time}${priceLine}\n\n⏳ The clinic will confirm within 30 minutes, your calendar invite arrives with the confirmation.\n\nRef: ${bookingRef}`,
         source: 'hardcoded',
         cost_saved: 0.5,
         latency_ms: Date.now() - startTime,
@@ -3046,7 +3046,7 @@ async function buildBookingSummary(clinicConfig, date, time, treatments, service
 
   const serviceLines = matchedServices.map(s => {
     const price = s.price ? ` (${s.price}${s.price_unit ? '/' + s.price_unit : ''})` : '';
-    const dur = s.duration ? ` — ${s.duration}mins` : '';
+    const dur = s.duration ? `, ${s.duration}mins` : '';
     return `• ${s.name}${price}${dur}`;
   }).join('\n');
 
@@ -3128,7 +3128,7 @@ async function handleBookingConfirmation(message, clinicConfig, patientPhone, cu
       // The clinic needs a name to schedule / call back. Ask once, then book.
       setState(patientPhone, BOOKING_STATES.AWAITING_NAME, data);
       return {
-        text: `Almost done! 👤 May I have your name for the booking?\n\n(Your WhatsApp number is saved automatically — the clinic will use it to confirm or call you back.)`,
+        text: `Almost done! 👤 May I have your name for the booking?\n\n(Your WhatsApp number is saved automatically, the clinic will use it to confirm or call you back.)`,
         source: 'hardcoded',
         intents: ['name_request'],
         cost_saved: 1,
@@ -3142,7 +3142,7 @@ async function handleBookingConfirmation(message, clinicConfig, patientPhone, cu
   if (lower === 'cancel' || lower === 'cancel booking' || lower.startsWith('cancel ')) {
     resetIdle(patientPhone);
     return {
-      text: `No problem — I've cancelled that booking. Let me know if you need anything else.`,
+      text: `No problem, I've cancelled that booking. Let me know if you need anything else.`,
       source: 'hardcoded',
       cost_saved: 1,
       latency_ms: Date.now() - startTime

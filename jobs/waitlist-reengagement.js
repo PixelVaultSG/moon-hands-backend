@@ -177,7 +177,7 @@ async function sendWaitlistNotification(freedSlot, waitlistEntry) {
     try {
       const { isStaffActive } = require('../middleware/staff-takeover');
       if (isStaffActive(waitlistEntry.customer_phone).active) {
-        console.log(`[WAITLIST] Offer suppressed — staff conversation active for ${String(waitlistEntry.customer_phone || '').slice(-4)}`);
+        console.log(`[WAITLIST] Offer suppressed, staff conversation active for ${String(waitlistEntry.customer_phone || '').slice(-4)}`);
         return false;
       }
     } catch (pauseErr) {
@@ -202,12 +202,12 @@ async function sendWaitlistNotification(freedSlot, waitlistEntry) {
       `💆 ${freedSlot.service}\n` +
       `📅 ${formatDate(freedSlot.appointment_date)}\n` +
       `🕐 ${formatTime(freedSlot.appointment_time)}\n\n` +
-      `Want me to grab it for you? First come, first served — tap below (or reply YES / NO).`;
+      `Want me to grab it for you? First come, first served, tap below (or reply YES / NO).`;
 
     const { buildQuickReplyButtons } = require('../ai/whatsapp-interactive');
     const buttons = buildQuickReplyButtons({
       body: message,
-      footer: '✅ Yes = booking request — the clinic still confirms',
+      footer: '✅ Yes = booking request, the clinic still confirms',
       buttons: [
         { id: `wl_yes_${waitlistEntry.id}`, title: '✅ Yes, book it' },
         { id: `wl_no_${waitlistEntry.id}`, title: '❌ Not now' },
@@ -434,6 +434,7 @@ async function sendWhatsAppMessage(to, text, apiKey = null) {
     console.warn('[WAITLIST] D360_API_KEY not set');
     return false;
   }
+  text = require('../utils/text-polish').polishPatientText(text); // v2.5.33: no em-dashes reach patients
 
   const D360_API_URL = process.env.D360_API_URL || 'https://waba.360dialog.io/v1/messages';
 
@@ -472,7 +473,7 @@ function startWaitlistScheduler() {
     return;
   }
 
-  console.log(`[WAITLIST] Scheduler started — checking every ${CONFIG.CHECK_INTERVAL_MS / 60000} minutes`);
+  console.log(`[WAITLIST] Scheduler started, checking every ${CONFIG.CHECK_INTERVAL_MS / 60000} minutes`);
 
   // Run immediately on startup, then every 15 minutes
   setTimeout(() => {
@@ -533,14 +534,14 @@ async function handleWaitlistReply(entryId, accepted, patientPhone) {
       .single();
 
     if (error || !entry) {
-      return { success: false, text: "That waitlist offer has expired — but I'd be happy to book you an appointment. What day works for you?" };
+      return { success: false, text: "That waitlist offer has expired, but I'd be happy to book you an appointment. What day works for you?" };
     }
     if (!samePhone(entry.customer_phone, patientPhone)) {
       console.warn(`[WAITLIST] phone mismatch on reply: entry=${entryId}`);
       return { success: false, text: "Sorry, that waitlist offer isn't linked to your number." };
     }
     if (entry.status !== 'active') {
-      return { success: false, text: "That slot is no longer available — it may have just been taken. Would you like me to check other times for you?" };
+      return { success: false, text: "That slot is no longer available, it may have just been taken. Would you like me to check other times for you?" };
     }
 
     if (!accepted) {
@@ -548,18 +549,18 @@ async function handleWaitlistReply(entryId, accepted, patientPhone) {
         .from('waitlist')
         .update({ status: 'removed', updated_at: new Date().toISOString() })
         .eq('id', entryId);
-      console.log(`[WAITLIST] ${maskPhone(patientPhone)} declined — removed from waitlist (entry ${entryId})`);
-      return { success: true, text: "No problem at all — I've taken you off the waitlist. If you'd like to book a different time slot instead, just tell me a day that suits you! 😊" };
+      console.log(`[WAITLIST] ${maskPhone(patientPhone)} declined, removed from waitlist (entry ${entryId})`);
+      return { success: true, text: "No problem at all, I've taken you off the waitlist. If you'd like to book a different time slot instead, just tell me a day that suits you! 😊" };
     }
 
     const slotDate = entry.notified_slot_date || entry.preferred_date;
     const slotTime = entry.notified_slot_time;
     const service = entry.notified_service || entry.preferred_service;
     if (!slotDate || !slotTime || !service) {
-      return { success: false, text: "I'm missing some details for that slot — let me book you manually. What day and time would you like?" };
+      return { success: false, text: "I'm missing some details for that slot, let me book you manually. What day and time would you like?" };
     }
     if (slotDate < getTodaySG()) {
-      return { success: false, text: "That slot has already passed — sorry about the late notice! Can I find you a new time?" };
+      return { success: false, text: "That slot has already passed, sorry about the late notice! Can I find you a new time?" };
     }
 
     // Pending booking → clinic approval flow (Ash: "clinic to still approve")
@@ -576,17 +577,17 @@ async function handleWaitlistReply(entryId, accepted, patientPhone) {
 
     if (!result.success) {
       console.warn(`[WAITLIST] accept failed for entry ${entryId}: ${result.error}`);
-      return { success: false, text: `Ah — that slot looks like it was just taken. Would you like me to find you the next available time instead?` };
+      return { success: false, text: `Ah, that slot looks like it was just taken. Would you like me to find you the next available time instead?` };
     }
 
     await supabase
       .from('waitlist')
       .update({ status: 'fulfilled', updated_at: new Date().toISOString() })
       .eq('id', entryId);
-    console.log(`[WAITLIST] ${maskPhone(patientPhone)} accepted — pending booking created, entry ${entryId} fulfilled`);
+    console.log(`[WAITLIST] ${maskPhone(patientPhone)} accepted, pending booking created, entry ${entryId} fulfilled`);
     return {
       success: true,
-      text: `✅ Lovely! I've requested *${service}* on ${formatDate(slotDate)} at ${formatTime(slotTime)} for you.\n\nThe clinic will confirm it shortly — you'll get a message here the moment it's approved.`
+      text: `✅ Lovely! I've requested *${service}* on ${formatDate(slotDate)} at ${formatTime(slotTime)} for you.\n\nThe clinic will confirm it shortly, you'll get a message here the moment it's approved.`
     };
   } catch (err) {
     console.error('[WAITLIST] handleWaitlistReply error:', err.message);

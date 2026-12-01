@@ -337,12 +337,12 @@ function generateDailyBusinessReport() {
 function formatTelegramReport(report) {
   const s = report.summary;
   
-  let msg = `📊 *DAILY BUSINESS REPORT — ${report.date}*\n\n`;
+  let msg = `📊 *DAILY BUSINESS REPORT, ${report.date}*\n\n`;
   msg += `*Summary:*\n`;
   msg += `• Total clients: ${s.totalClients}\n`;
   msg += `• Messages handled: ${s.totalMessagesYesterday}\n`;
-  msg += `  — AI responses: ${s.totalAICallsYesterday}\n`;
-  msg += `  — Hardcoded: ${s.totalHardcodedYesterday}\n`;
+  msg += `, AI responses: ${s.totalAICallsYesterday}\n`;
+  msg += `, Hardcoded: ${s.totalHardcodedYesterday}\n`;
   msg += `• OpenAI cost: $${s.totalOpenAICost}\n`;
   msg += `• Daily revenue: $${s.totalDailyRevenue}\n`;
   msg += `• Daily profit: $${s.totalDailyProfit}\n`;

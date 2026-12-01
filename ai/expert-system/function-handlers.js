@@ -112,7 +112,7 @@ function buildPreferredTimeAnswer(preferredTime, slots, dayName, date) {
     const inWindow = slotMins.filter(m => m >= lo && m < hi);
     if (inWindow.length > 0) {
       const shown = inWindow.slice(0, 4).map(minutesToDisplay);
-      return `Yes — ${pt} openings on ${displayDate}: ${shown.join(', ')}${inWindow.length > 4 ? ` (+${inWindow.length - 4} more)` : ''}. Would you like one of those?`;
+      return `Yes, ${pt} openings on ${displayDate}: ${shown.join(', ')}${inWindow.length > 4 ? ` (+${inWindow.length - 4} more)` : ''}. Would you like one of those?`;
     }
     if (slotMins.length > 0) {
       const shown = slotMins.slice(0, 4).map(minutesToDisplay);
@@ -123,7 +123,7 @@ function buildPreferredTimeAnswer(preferredTime, slots, dayName, date) {
   const asked = parseTimeToMinutes(pt);
   if (asked === null) return null; // unparseable preference — generic message
   if (slotMins.includes(asked)) {
-    return `Yes — ${displayDate} at ${minutesToDisplay(asked)} is available. Would you like me to book it?`;
+    return `Yes, ${displayDate} at ${minutesToDisplay(asked)} is available. Would you like me to book it?`;
   }
   const nearby = slotMins
     .map(m => ({ m, d: Math.abs(m - asked) }))
@@ -186,7 +186,7 @@ async function checkAvailability({ client_id, date, service, preferred_time, tre
     // (!success || slot missing) behaves identically either way.
     if (daysDiff < 0) {
       return { success: true, date, slots: [], bookedCount: 0,
-        message: `That date (${date}) has already passed — could you pick a future date?` };
+        message: `That date (${date}) has already passed, could you pick a future date?` };
     }
     if (daysDiff > maxAdvance) {
       return { success: true, date, slots: [], bookedCount: 0,
@@ -195,7 +195,7 @@ async function checkAvailability({ client_id, date, service, preferred_time, tre
     if (daysDiff === 0 && !allowSameDay) {
       // Clinic's own preference (control panel / Moon Hands admin): no same-day.
       return { success: true, date, slots: [], bookedCount: 0,
-        message: `We don't take same-day bookings — could you pick tomorrow or a later date?` };
+        message: `We don't take same-day bookings, could you pick tomorrow or a later date?` };
     }
     
     // Check if clinic is open on this day
@@ -253,7 +253,7 @@ async function checkAvailability({ client_id, date, service, preferred_time, tre
     const maxPerDay = clinic.max_per_day ?? clinic.config?.max_per_day ?? null;
     if (maxPerDay && (existing || []).length >= parseInt(maxPerDay)) {
       return { success: true, date, dayName, openTime, closeTime, slots: [], bookedCount: (existing || []).length,
-        message: `Fully booked on ${date} — the clinic's daily cap is reached. Would you like a different day?` };
+        message: `Fully booked on ${date}, the clinic's daily cap is reached. Would you like a different day?` };
     }
     
     const bufferMin = clinic.config?.buffer_time ?? clinic.buffer_time ?? 15;
@@ -539,7 +539,7 @@ async function updateBooking({ client_id, appointment_id, date, time, service, d
       .single();
 
     if (findErr || !existing) {
-      return { success: false, error: 'I could not find that booking — it may have been cancelled already.' };
+      return { success: false, error: 'I could not find that booking, it may have been cancelled already.' };
     }
 
     // Get clinic config (for hours validation + notification)
@@ -638,7 +638,7 @@ async function updateBooking({ client_id, appointment_id, date, time, service, d
         console.error('[FUNCTION] updateBooking old-event delete failed (proceeding):', calDelErr.message);
         try {
           const { notifyAdmin } = require('../../monitoring/audit-system');
-          await notifyAdmin(`⚠️ Reschedule calendar ghost risk — old event ${existing.google_event_id} for booking ${appointment_id} could not be deleted: ${calDelErr.message}. Re-approval will attempt a patch; manual cleanup may be needed.`);
+          await notifyAdmin(`⚠️ Reschedule calendar ghost risk, old event ${existing.google_event_id} for booking ${appointment_id} could not be deleted: ${calDelErr.message}. Re-approval will attempt a patch; manual cleanup may be needed.`);
         } catch { /* alerting must never break booking */ }
       }
     }
