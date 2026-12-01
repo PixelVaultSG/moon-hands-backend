@@ -19,8 +19,7 @@ const { supabase } = require('../../supabase/client');
 
 // ─── HELPERS ─────────────────────────────────────────────────────
 
-// v2.5.0: legacy parse_mode 'Markdown' only treats _ * ` [ as special —
-// escaping the MarkdownV2 set (. - etc.) leaks literal backslashes (Ash's 'gmail\.com').
+// v2.5.0: legacy parse_mode 'Markdown' only treats _ * ` [ as special, // escaping the MarkdownV2 set (. - etc.) leaks literal backslashes (Ash's 'gmail\.com').
 function escapeMarkdown(text) {
   if (!text) return '';
   return String(text).replace(/[_*`\[]/g, '\\$&');
@@ -87,10 +86,10 @@ async function handlePendingOnboarding(ctx) {
       const plan = s.selected_plan === 'premium' ? 'Premium (S$547/mo)' : 'Basic (S$347/mo)';
       const treatments = s.treatment_menu ? JSON.parse(s.treatment_menu).length : 0;
       const shortCode = String(s.id).substring(0, 8);
-      lines.push(`*\`${shortCode}\`* — ${escapeMarkdown(s.clinic_name)}`);
+      lines.push(`*\`${shortCode}\`*, ${escapeMarkdown(s.clinic_name)}`);
       lines.push(`  📧 ${escapeMarkdown(s.clinic_email)}`);
-      lines.push(`  📱 ${escapeMarkdown(s.whatsapp_number || s.clinic_phone || '—')}`);
-      lines.push(`  👤 ${escapeMarkdown(s.contact_name)} (${escapeMarkdown(s.contact_role || '—')})`);
+      lines.push(`  📱 ${escapeMarkdown(s.whatsapp_number || s.clinic_phone || 'not on file')}`);
+      lines.push(`  👤 ${escapeMarkdown(s.contact_name)} (${escapeMarkdown(s.contact_role || 'not on file')})`);
       lines.push(`  💎 ${plan}`);
       lines.push(`  💉 ${treatments} treatments`);
       lines.push(`  🕐 Submitted: ${new Date(s.created_at).toLocaleString('en-SG')}`);
@@ -111,9 +110,9 @@ async function handlePendingOnboarding(ctx) {
 // ─── /APPROVECLINIC ──────────────────────────────────────────────
 
 // v2.5.3: refArg lets inline buttons pass the submission id EXPLICITLY.
-// The old button path mocked ctx.message — a silent no-op, because telegraf's
+// The old button path mocked ctx.message, a silent no-op, because telegraf's
 // Context.message is a getter-only prototype accessor (verified in 4.16.3
-// lib/context.js). The assignment never took, ctx.message stayed undefined,
+// lib/context.js). The assignment never took, ctx.message stayed undefined.
 // and .text threw → safeHandler replied "Command failed". Buttons had NEVER
 // worked (Ash UVT 2026-11-13). Command path (no refArg) parses text as before.
 async function handleApproveClinic(ctx, refArg) {
@@ -184,9 +183,9 @@ async function handleApproveClinic(ctx, refArg) {
     }
 
     // Normalize services to have category field
-    // v2.5.0: accept BOTH key schemas — presets use dur/desc/cat, custom
+    // v2.5.0: accept BOTH key schemas, presets use dur/desc/cat, custom
     // treatments submitted before v2.5.0 use duration/description/category.
-    // The old long-key-only read silently turned preset durations into 60min,
+    // The old long-key-only read silently turned preset durations into 60min.
     // dropped descriptions, re-guessed categories, and lost pricing units.
     services = services.map(s => ({
       name: s.name || s,
@@ -213,9 +212,9 @@ async function handleApproveClinic(ctx, refArg) {
       ];
     }
 
-    // v2.5.3: onboarding.html stores hours POSITIONALLY (Mon-first,
+    // v2.5.3: onboarding.html stores hours POSITIONALLY (Mon-first.
     // {open, close, isOpen}) but the booking engine reads the NAMED schema
-    // ({day, open_time, close_time, isOpen}) — calculateAvailability finds by
+    // ({day, open_time, close_time, isOpen}), calculateAvailability finds by
     // h.day and reads open_time/close_time. Untransformed, an approved clinic
     // answers "we're closed" every day (Ash UVT 2026-11-13: CRACKIN4U-v2).
     const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -236,8 +235,7 @@ async function handleApproveClinic(ctx, refArg) {
     } catch {
       faqs = [];
     }
-    // v2.5.0: never carry blank/half-filled FAQ rows into the live config —
-    // the bot would serve an empty answer.
+    // v2.5.0: never carry blank/half-filled FAQ rows into the live config, // the bot would serve an empty answer.
     faqs = faqs.filter(f => f && (f.q || '').trim() && (f.a || '').trim());
 
     // 7. Build config JSONB
@@ -261,7 +259,7 @@ async function handleApproveClinic(ctx, refArg) {
         patient_history_lookup: false,
         red_flag_triage: false,
       },
-      // Chiro booking rules (Handoff §9.4): first visit = consultation,
+      // Chiro booking rules (Handoff §9.4): first visit = consultation.
       // same-day for existing patients only, 1h notice for existing.
       booking_require_consult_first: isChiro,
       medical_safeguard: isChiro
@@ -270,7 +268,7 @@ async function handleApproveClinic(ctx, refArg) {
       phone: submission.clinic_phone || submission.whatsapp_number || '',
       whatsapp_number: submission.whatsapp_number || '',
       address: submission.clinic_address || '',
-      // v2.5.4: actually carry location aids into the live config — the
+      // v2.5.4: actually carry location aids into the live config, the
       // engine reads these for "where are you / parking?" answers, and
       // approvals had hardcoded them blank since day one (Ash 2026-11-13).
       nearest_mrt: submission.nearest_mrt || '',
@@ -281,7 +279,7 @@ async function handleApproveClinic(ctx, refArg) {
       operating_hours: operatingHours,
       faqs: faqs,
       special_notes: submission.special_notes || '',
-      // v2.4.9: ?? not || — || collapses a clinic's explicit OFF (false) or
+      // v2.4.9: ?? not ||, || collapses a clinic's explicit OFF (false) or
       // "No minimum" (0) back to the default, making those toggles dead in
       // the real config (Ash UVT 2026-11-12). ?? only defaults when the
       // submission genuinely lacks the field (old submissions, partial data).
@@ -297,20 +295,20 @@ async function handleApproveClinic(ctx, refArg) {
       booking_followup_48h: submission.booking_followup_48h ?? true,
       languages: submission.languages || ['en'],
       cancellation_policy: submission.cancellation_policy || '',
-      // v2.5.3: these three were mapped to NOTHING at approval — the engine
-      // silently ran on defaults (Ash UVT 2026-11-13: 15min slots became 60,
-      // 5/day became 12, buffer defaulted). ?? — 0 is a real value.
+      // v2.5.3: these three were mapped to NOTHING at approval, the engine
+      // silently ran on defaults (Ash UVT 2026-11-13: 15min slots became 60.
+      // 5/day became 12, buffer defaulted). ?? 0 is a real value.
       appointment_duration_minutes: submission.appointment_duration_minutes ?? 60,
       max_appointments_per_day: submission.max_appointments_per_day ?? 12,
       buffer_time: submission.buffer_between_appointments_minutes ?? 15,
-      // Owner contact collected since v2.5.0 — keep it in the runtime config
+      // Owner contact collected since v2.5.0, keep it in the runtime config
       contact_name: submission.contact_name || '',
       contact_email: submission.contact_email || '',
       contact_phone: submission.contact_phone || '',
     };
 
     // 8. Create client_configs record
-    // v2.5.3: also SET the top-level columns — the engine reads the jsonb,
+    // v2.5.3: also SET the top-level columns, the engine reads the jsonb.
     // but /config displays columns, and approvals left them at defaults
     // (CRACKIN4U-v2 displayed auto_confirm=false when the jsonb said true).
     const { error: configErr } = await supabase
@@ -349,12 +347,12 @@ async function handleApproveClinic(ctx, refArg) {
       });
 
     // v2.5.17 (F7): config failure used to be a console line nobody saw while
-    // the admin card still said "LIVE" — and since v2.5.7 a missing config
+    // the admin card still said "LIVE", and since v2.5.7 a missing config
     // means the bot REFUSES every patient. Surface it in the card.
     const configFailed = Boolean(configErr);
     if (configErr) {
       console.error('[ONBOARDING_APPROVALS] Config insert error:', configErr.message);
-      // Don't fail — client is created, config can be fixed manually
+      // Don't fail, client is created, config can be fixed manually
     }
 
     // 9. Update submission status
@@ -363,8 +361,8 @@ async function handleApproveClinic(ctx, refArg) {
       .update({ status: 'approved', approved_at: new Date().toISOString(), approved_by: ctx.from.id })
       .eq('id', submissionId);
 
-    // 10. Send welcome WhatsApp to clinic contact — gated + outcome-reported
-    // (v2.5.17, F7): deliberately KEPT on the approve path (vetted submission,
+    // 10. Send welcome WhatsApp to clinic contact, gated + outcome-reported
+    // (v2.5.17, F7): deliberately KEPT on the approve path (vetted submission.
     // unlike the silent reject path) and on the shared env D360 key (clinic has
     // no account/key yet). Was sent AFTER the admin "LIVE" card with failures
     // only console-logged, and no recipient guard (undefined phone → silent
@@ -372,28 +370,28 @@ async function handleApproveClinic(ctx, refArg) {
     let welcomeStatus;
     const welcomeTo = submission.whatsapp_number || submission.clinic_phone;
     if (!welcomeTo) {
-      welcomeStatus = '⚠️ skipped — no clinic WhatsApp number on file';
+      welcomeStatus = '⚠️ skipped, no clinic WhatsApp number on file';
       console.warn(`[ONBOARDING_APPROVALS] No welcome recipient for submission ${submissionId}`);
     } else {
       try {
         const { sendWhatsAppMessage } = require('../../jobs/reminders');
         const welcomeMsg = `Welcome to Moon Hands! 🌙\n\nYour clinic "${submission.clinic_name}" has been approved.\n\nYour AI assistant ${config.agent_name} is being set up — we'll confirm as soon as it's ready to take patient inquiries.\n\nNeed help? Contact us at pixelvaultsg@gmail.com`;
         const sent = await sendWhatsAppMessage(welcomeTo, welcomeMsg);
-        welcomeStatus = sent ? 'sent ✅' : 'FAILED — send manually ⚠️';
+        welcomeStatus = sent ? 'sent ✅' : 'FAILED, send manually ⚠️';
       } catch (waErr) {
         console.error('[ONBOARDING_APPROVALS] WhatsApp welcome failed:', waErr.message);
-        welcomeStatus = `FAILED (${String(waErr.message).slice(0, 60)}) — send manually ⚠️`;
+        welcomeStatus = `FAILED (${String(waErr.message).slice(0, 60)}), send manually ⚠️`;
       }
     }
 
-    // 11. Send success message to admin — with the REAL config + welcome outcomes
+    // 11. Send success message to admin, with the REAL config + welcome outcomes
     const msg = [
       `✅ *CLINIC APPROVED*`,
       ``,
       `*${escapeMarkdown(submission.clinic_name)}*`,
       `Slug: \`${slug}\``,
       `Plan: ${plan === 'premium' ? 'Premium' : 'Basic'} (S$${monthlyAmount}/mo)`,
-      `WhatsApp: ${escapeMarkdown(submission.whatsapp_number || '—')}`,
+      `WhatsApp: ${escapeMarkdown(submission.whatsapp_number || 'not on file')}`,
       `Contact: ${escapeMarkdown(submission.contact_name)}${submission.contact_email ? ` — ${escapeMarkdown(submission.contact_email)}` : ''}${submission.contact_phone ? ` / ${escapeMarkdown(submission.contact_phone)}` : ''}`,
       // v2.5.0: calendar intent now persists — surface it so wiring isn't forgotten.
       // clients.google_calendar_id stays null until manually verified: an unshared
@@ -404,7 +402,7 @@ async function handleApproveClinic(ctx, refArg) {
       `💉 Treatments: ${services.length}`,
       `🕐 Hours: ${operatingHours.filter(h => h.isOpen).length} days configured`,
       `📨 Welcome WA: ${welcomeStatus}`,
-      configFailed ? `⚠️ *CONFIG INSERT FAILED* — bot REFUSES all patients until config is fixed manually: ${escapeMarkdown(String(configErr.message).slice(0, 120))}` : ``,
+      configFailed ? `⚠️ *CONFIG INSERT FAILED*, bot REFUSES all patients until config is fixed manually: ${escapeMarkdown(String(configErr.message).slice(0, 120))}` : ``,
       ``,
       `✅ Clinic is now LIVE.`,
       `Next steps:`,
@@ -437,7 +435,7 @@ async function handleApproveClinic(ctx, refArg) {
 
 // ─── /REJECTCLINIC ───────────────────────────────────────────────
 
-// v2.5.3: refArg — see handleApproveClinic. Button path passes the id
+// v2.5.3: refArg, see handleApproveClinic. Button path passes the id
 // directly instead of mocking ctx.message (getter-only, assignment no-op).
 async function handleRejectClinic(ctx, refArg) {
   const args = refArg ? [refArg] : ctx.message.text.split(/\s+/).slice(1);
@@ -480,7 +478,7 @@ async function handleRejectClinic(ctx, refArg) {
     }
 
     // v2.5.5: NO WhatsApp to the rejected submitter (Ash 2026-11-13).
-    // Rejection is the UNVETTED branch — the number/email may be fake or
+    // Rejection is the UNVETTED branch, the number/email may be fake or
     // stolen: a public form + auto-reply made our sender a spam relay
     // (Meta restricts/bans on recipient reports), the admin's free-text
     // reason went out verbatim, and the "notified" claim fired even when

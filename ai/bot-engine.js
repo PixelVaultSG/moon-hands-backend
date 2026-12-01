@@ -126,11 +126,11 @@ function alertDemoConfigFallback(clientId, reason) {
   const last = demoFallbackAlertedAt.get(key) || 0;
   if (Date.now() - last < 30 * 60 * 1000) return;
   demoFallbackAlertedAt.set(key, Date.now());
-  console.error(`[BOT_ENGINE] CONFIG LOAD FAILED for clinic ${key} — REFUSING to serve: ${reason}`);
+  console.error(`[BOT_ENGINE] CONFIG LOAD FAILED for clinic ${key}, REFUSING to serve: ${reason}`);
   try {
     const { sendAdminAlert } = require('../telegram/alerts');
     sendAdminAlert(
-      `Clinic ${key.slice(0, 8)} CONFIG LOAD FAILED — bot is REFUSING patient messages (no demo impersonation, v2.5.7).\nReason: ${reason}\nPatients see "temporarily unavailable". Check the clients row + Supabase connectivity.`,
+      `Clinic ${key.slice(0, 8)} CONFIG LOAD FAILED, bot is REFUSING patient messages (no demo impersonation, v2.5.7).\nReason: ${reason}\nPatients see "temporarily unavailable". Check the clients row + Supabase connectivity.`,
       'critical'
     ).catch(() => {});
   } catch (e) { /* alerting must never break the engine */ }
@@ -190,7 +190,7 @@ async function localizeDeterministicMessage(message, patientText) {
     const tr = await openai.chat.completions.create({
       model: 'gpt-4o-mini',
       messages: [
-        { role: 'system', content: `Translate this clinic WhatsApp message into ${langName}. HARD RULES: translate ONLY — every date, time, price, name, service, and fact stays EXACTLY as given; no additions, removals, or commentary. Keep WhatsApp formatting (*, •, emojis) and line structure.` },
+        { role: 'system', content: `Translate this clinic WhatsApp message into ${langName}. HARD RULES: translate ONLY, every date, time, price, name, service, and fact stays EXACTLY as given; no additions, removals, or commentary. Keep WhatsApp formatting (*, •, emojis) and line structure.` },
         { role: 'user', content: message }
       ],
       temperature: 0,
@@ -213,12 +213,12 @@ function honestBookingHandoff(patientMessage) {
     return '谢谢您的咨询！为了确保预约准确无误，我已通知我们的团队，他们会尽快在这里与您确认预约详情。抱歉给您带来不便。';
   }
   if (lang === 'ta') {
-    return 'உங்கள் விசாரணைக்கு நன்றி! சரியான முன்பதிவை உறுதி செய்ய, எங்கள் குழுவிடம் தெரிவித்துள்ளேன் — விரைவில் இங்கே உங்கள் நேரத்தை உறுதிப்படுத்துவார்கள்.';
+    return 'உங்கள் விசாரணைக்கு நன்றி! சரியான முன்பதிவை உறுதி செய்ய, எங்கள் குழுவிடம் தெரிவித்துள்ளேன், விரைவில் இங்கே உங்கள் நேரத்தை உறுதிப்படுத்துவார்கள்.';
   }
   if (lang === 'ms') {
-    return 'Terima kasih! Untuk memastikan tempahan anda tepat, saya telah maklumkan pasukan kami — mereka akan mengesahkan janji temu anda di sini tidak lama lagi.';
+    return 'Terima kasih! Untuk memastikan tempahan anda tepat, saya telah maklumkan pasukan kami, mereka akan mengesahkan janji temu anda di sini tidak lama lagi.';
   }
-  return "Thank you! To make sure this is booked correctly, I've flagged our team — they'll confirm your appointment details here shortly.";
+  return "Thank you! To make sure this is booked correctly, I've flagged our team, they'll confirm your appointment details here shortly.";
 }
 
 function getDemoConfig() {
@@ -234,7 +234,7 @@ function getDemoConfig() {
       phone: '+65 6123 4567',
       whatsapp_number: '+65 6123 4567',
       address: '123 Orchard Road, #05-01, Singapore 238863',
-      nearest_mrt: 'Orchard MRT (NS22) — 3 min walk',
+      nearest_mrt: 'Orchard MRT (NS22), 3 min walk',
       landmarks: 'ION Orchard, Wisma Atria',
       parking_info: 'Complimentary parking at I Orchard (validate at reception)',
       services: [
@@ -288,7 +288,7 @@ async function loadClientConfig(clientId) {
       .single();
     
     if (error || !data) {
-      console.log(`[BOT_ENGINE] Client ${clientId} not found in Supabase — REFUSING (v2.5.7 F2)`);
+      console.log(`[BOT_ENGINE] Client ${clientId} not found in Supabase, REFUSING (v2.5.7 F2)`);
       alertDemoConfigFallback(clientId, error ? `clients query error: ${error.message}` : 'no clients row found');
       return null;
     }
@@ -339,7 +339,7 @@ async function loadClientConfig(clientId) {
       }
     };
   } catch (err) {
-    console.log(`[BOT_ENGINE] Supabase error loading client ${clientId} — REFUSING (v2.5.7 F2): ${err.message}`);
+    console.log(`[BOT_ENGINE] Supabase error loading client ${clientId}, REFUSING (v2.5.7 F2): ${err.message}`);
     alertDemoConfigFallback(clientId, `exception: ${err.message}`);
     return null;
   }
@@ -571,7 +571,7 @@ async function handleCreateBooking(args, clientConfig) {
   const durMin = parseInt(svcForDuration?.duration) || clientConfig.config?.appointment_duration_minutes || 60;
   const gate = await validateBookingSlot(clientConfig.id, date, time, durMin, clientConfig);
   if (!gate.ok) {
-    return { error: `I'm sorry, that slot won't work — ${gate.reason}. Would you like me to suggest another time?` };
+    return { error: `I'm sorry, that slot won't work, ${gate.reason}. Would you like me to suggest another time?` };
   }
 
   // Check for double-booking
@@ -740,7 +740,7 @@ async function deterministicCancelBookings(clientConfig, patientPhone) {
   }
   if (!bookings || bookings.length === 0) {
     return { executed: true, awaitingChoice: false,
-      text: "I couldn't find any upcoming bookings under this number — so there's nothing to cancel. If you booked under a different number, please let me know." };
+      text: "I couldn't find any upcoming bookings under this number, so there's nothing to cancel. If you booked under a different number, please let me know." };
   }
   if (bookings.length > 1) {
     convState.setState(patientPhone, 'cancel_pending', {
@@ -1017,7 +1017,7 @@ async function logConversation(clientId, channel, customerPhone, customerName, m
     if (budget) row.budget_mentioned = true;
     if (hot) {
       row.is_high_value = true;
-      row.recommended_action = 'Price-sensitive lead — personal follow-up recommended';
+      row.recommended_action = 'Price-sensitive lead, personal follow-up recommended';
       if (notified) row.notified = true;
     }
     await db.supabase.from('conversations').insert(row);
@@ -1070,7 +1070,7 @@ async function handleCallbackChoice(interactiveId, clientConfig, patientPhone, m
     return { text, function_called: null, model: 'mads-offer', whatsappInteractive: interactive, latency_ms: Date.now() - startTime };
   }
 
-  // callback_yes — create the request + alert the clinic (Handoff §6.1 IF YES)
+  // callback_yes, create the request + alert the clinic (Handoff §6.1 IF YES)
   try {
     const row = await createCallbackRequest({
       clinicId: clientConfig.id,
@@ -1174,7 +1174,7 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
     // The admin has already been alerted (throttled) inside loadClientConfig.
     if (!clientConfig) {
       return {
-        text: "I'm sorry — our booking assistant is temporarily unavailable due to a technical issue on our side. The clinic team has been notified. Please try again in a little while, or contact the clinic directly.",
+        text: "I'm sorry, our booking assistant is temporarily unavailable due to a technical issue on our side. The clinic team has been notified. Please try again in a little while, or contact the clinic directly.",
         function_called: null,
         model: 'config-refusal',
         latency_ms: Date.now() - startTime
@@ -1313,7 +1313,7 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
               // refresh re-fetches today's real slots for the flow date.
               effectiveText = flowDate;
               forcedIntents = ['date_selected'];
-              staleTapNote = `⏰ That time list was out of date — here are the latest times for your booking:`;
+              staleTapNote = `⏰ That time list was out of date, here are the latest times for your booking:`;
               console.log(`[BOT_ENGINE] STALE TAP superseded: "${interactiveId}" list date ${tappedDate} ≠ flow date ${flowDate} → refresh`);
             } else if (flowDate) {
               // FRESH: button date matches the flow date — normal time pick.
@@ -1419,13 +1419,13 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
       for (const n of pickNums) {
         const id = ids[n - 1];
         if (!id) {
-          dcParts.push(`Number ${n} isn't on the list — please pick from:\n\n${labels.map((l, i) => `${i + 1}. ${l}`).join('\n')}`);
+          dcParts.push(`Number ${n} isn't on the list, please pick from:\n\n${labels.map((l, i) => `${i + 1}. ${l}`).join('\n')}`);
           continue;
         }
         const { data: bk } = await db.supabase.from('appointments').select('*').eq('id', id).single();
         dcParts.push(bk
           ? await cancelOneBooking(bk, clientConfig)
-          : `Booking ${n} is no longer available — it may already be cancelled.`);
+          : `Booking ${n} is no longer available, it may already be cancelled.`);
       }
       const dcText = dcParts.join('\n\n');
       await logConversation(clientConfig.id, 'whatsapp', patientPhone, null, messageText, dcText, 'deterministic:cancel_choice');
@@ -1466,7 +1466,7 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
       await logConversation(clientConfig.id, 'whatsapp', patientPhone, null,
         messageText, routerResult.text || '[approval confirmation sent]', `hardcoded:${intents.join(',')}`);
 
-      console.log(`[BOT_ENGINE] Smart router: ${intents.join(',') || 'none'} — cost saved: $${routerResult.cost_saved.toFixed(4)}, hasInteractive=${!!routerResult.whatsappInteractive}, alreadySent=${!!routerResult.alreadySent}`);
+      console.log(`[BOT_ENGINE] Smart router: ${intents.join(',') || 'none'}, cost saved: $${routerResult.cost_saved.toFixed(4)}, hasInteractive=${!!routerResult.whatsappInteractive}, alreadySent=${!!routerResult.alreadySent}`);
 
       return {
         text: routerResult.text || null,
@@ -1481,7 +1481,7 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
     
     // v2.5.30: a stale-tap note should never reach the expert path (dated
     // taps route into the booking flow, which is hardcoded). Warn if it does.
-    if (staleTapNote) console.warn('[BOT_ENGINE] staleTapNote reached expert path — note NOT prepended (unexpected route)');
+    if (staleTapNote) console.warn('[BOT_ENGINE] staleTapNote reached expert path, note NOT prepended (unexpected route)');
     console.log(`[BOT_ENGINE] Smart router → Expert System (intents: ${(routerResult.intents || []).join(',') || 'none'})`);
     
     // ─── EXPERT SYSTEM: Route to specialized experts ────────────────
@@ -1515,7 +1515,7 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
             messageText, expertResult.text || '[forced function call]', `experts:${expertsUsed.join(',')}`);
         }
         
-        console.log(`[BOT_ENGINE] Experts: [${expertsUsed.join(', ')}] — cost: $${expertResult.totalCost.toFixed(4)}`);
+        console.log(`[BOT_ENGINE] Experts: [${expertsUsed.join(', ')}], cost: $${expertResult.totalCost.toFixed(4)}`);
 
         // FUNCTION EXECUTION (v2.4.4): until now this path returned the
         // expert's functionCall to the webhook as a LOG FIELD and executed
@@ -1560,7 +1560,7 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
             // the FINAL bubble (actionBubble) instead of replacing the text.
             const deterministicText = fnResult.message
               ? await localizeDeterministicMessage(fnResult.message, messageText)
-              : (expertResult.text || "Sorry, I'm having trouble with that right now — please try again shortly.");
+              : (expertResult.text || "Sorry, I'm having trouble with that right now, please try again shortly.");
             if (isMultiBubble) { actionBubble = deterministicText; } else { expertResult.text = deterministicText; }
             expertFunctionHandled = true;
             if (fnName === 'create_booking') bookingWriteSucceeded = true;
@@ -1593,7 +1593,7 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
           if (dc.text) {
             if (isMultiBubble) { actionBubble = dc.text; } else { expertResult.text = dc.text; }
             maybeAlertStall(clientConfig, patientPhone, messageText,
-              'cancel required deterministic recovery — AI did not act', true);
+              'cancel required deterministic recovery, AI did not act', true);
           }
         }
         
@@ -1607,9 +1607,9 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
         // (v2.5.28: multi-bubble turns run this guard per bubble in the
         // assembly below — expertResult.text only holds the FIRST bubble.)
         if (!isMultiBubble && !bookingWriteSucceeded && claimsBookingConfirmation(expertResult.text)) {
-          console.error(`[BOT_ENGINE] FALSE CONFIRMATION intercepted (no successful create_booking this turn) — replacing with honest handoff`);
+          console.error(`[BOT_ENGINE] FALSE CONFIRMATION intercepted (no successful create_booking this turn), replacing with honest handoff`);
           maybeAlertStall(clientConfig, patientPhone, messageText,
-            'expert claimed a booking confirmation with NO successful write — replaced (Invariant 20)', true);
+            'expert claimed a booking confirmation with NO successful write, replaced (Invariant 20)', true);
           expertResult.text = honestBookingHandoff(messageText);
         }
 
@@ -1621,7 +1621,7 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
         // assembly — expertResult.text only holds the first.)
         if (!isMultiBubble && !resumePrompt && patientPhone && /would you like me to (arrange|book|help you book)|shall i (book|arrange|help you book)|want me to (book|arrange)/i.test(expertResult.text)) {
           convState.setState(patientPhone, 'booking_offered', {});
-          console.log('[BOT_ENGINE] Expert offered booking — state set to booking_offered');
+          console.log('[BOT_ENGINE] Expert offered booking, state set to booking_offered');
         }
         
         // ─── MULTI-BUBBLE ASSEMBLY (v2.5.28) ──────────────────────
@@ -1641,9 +1641,9 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
           if (!bookingWriteSucceeded) {
             bubbles = bubbles.map(b => {
               if (claimsBookingConfirmation(b)) {
-                console.error(`[BOT_ENGINE] FALSE CONFIRMATION in multi-bubble turn (no successful create_booking) — bubble replaced (Invariant 20)`);
+                console.error(`[BOT_ENGINE] FALSE CONFIRMATION in multi-bubble turn (no successful create_booking), bubble replaced (Invariant 20)`);
                 maybeAlertStall(clientConfig, patientPhone, messageText,
-                  'multi-bubble turn claimed a booking confirmation with NO successful write — replaced (Invariant 20)', true);
+                  'multi-bubble turn claimed a booking confirmation with NO successful write, replaced (Invariant 20)', true);
                 return honestBookingHandoff(messageText);
               }
               return b;
@@ -1651,14 +1651,14 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
           }
           if (bubbles.length === 0) {
             bubbles = [await localizeDeterministicMessage(
-              "Sorry, I'm having trouble with that right now — please try again shortly.",
+              "Sorry, I'm having trouble with that right now, please try again shortly.",
               messageText)];
           }
           bubbles[bubbles.length - 1] = bubbles[bubbles.length - 1] + (resumePrompt || '');
           const lastBubble = bubbles[bubbles.length - 1];
           if (!resumePrompt && patientPhone && /would you like me to (arrange|book|help you book)|shall i (book|arrange|help you book)|want me to (book|arrange)/i.test(lastBubble)) {
             convState.setState(patientPhone, 'booking_offered', {});
-            console.log('[BOT_ENGINE] Expert offered booking — state set to booking_offered');
+            console.log('[BOT_ENGINE] Expert offered booking, state set to booking_offered');
           }
           const joinedText = bubbles.join('\n\n');
           await logConversation(clientConfig.id, 'whatsapp', patientPhone, null,
@@ -1728,20 +1728,20 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
       '';
 
     const systemPrompt = `${antiGreetingBlock}` +
-      `You are ${clientConfig.config.agent_name || 'Sophia'} — a warm, friendly receptionist at ${clientConfig.name}. You chat like a real person, not a robot.\n\n` +
+      `You are ${clientConfig.config.agent_name || 'Sophia'}, a warm, friendly receptionist at ${clientConfig.name}. You chat like a real person, not a robot.\n\n` +
       `${memoryContext}\n\n` +
       `HOW TO SPEAK:\n` +
       `- Warm and friendly, like texting a helpful friend who works at the clinic\n` +
       `- Use natural, conversational language. Avoid robotic phrases like "I can assist you with" or "Please be advised"\n` +
-      `- Keep it brief — 2-3 sentences max per reply. WhatsApp is casual, not email.\n` +
-      `- Use emojis sparingly (1-2 max) — a smile or sparkle is fine, don't overdo it\n` +
-      `- Match the patient's energy — if they're casual, be casual. If they're formal, be polite.\n` +
+      `- Keep it brief, 2-3 sentences max per reply. WhatsApp is casual, not email.\n` +
+      `- Use emojis sparingly (1-2 max), a smile or sparkle is fine, don't overdo it\n` +
+      `- Match the patient's energy, if they're casual, be casual. If they're formal, be polite.\n` +
       `- NEVER sound like a menu or FAQ list. Don't bullet-point everything. Just chat naturally.\n` +
       `- When listing services, present them conversationally, not as a catalogue\n` +
-      `- Use contractions ("we'd", "you'll", "I'm") — they make you sound human\n` +
+      `- Use contractions ("we'd", "you'll", "I'm"), they make you sound human\n` +
       `${isRecent ? `- CRITICAL: This is a CONTINUING conversation. NEVER greet again.\n` : ''}` +
       `\n` +
-      `GREETING STYLE (FIRST MESSAGE ONLY — NOT NOW): ${(clientConfig.config.greeting || 'Hello! Welcome to {businessName}.').replace('{businessName}', clientConfig.name)}\n\n` +
+      `GREETING STYLE (FIRST MESSAGE ONLY, NOT NOW): ${(clientConfig.config.greeting || 'Hello! Welcome to {businessName}.').replace('{businessName}', clientConfig.name)}\n\n` +
       `AVAILABLE TREATMENTS (call get_pricing() when asked about services/prices):\n${services || 'Contact clinic for services'}\n\n` +
       `HOURS: ${hours || 'Please contact us for hours'}\n\n` +
       `${faqs ? `FAQs:\n${faqs}\n\n` : ''}` +
@@ -1756,28 +1756,28 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
       `- If unsure, say "Let me check that for you" and call the right function.\n` +
       `- If a treatment isn't listed, say "We don't offer that right now, but here's what we do have..." then call get_pricing()\n` +
       `IDENTITY & VERIFICATION (HARD RULES):\n` +
-      `- The patient's WhatsApp number IS their identity — they are messaging you from it right now. NEVER ask for their phone number, not to "verify identity", not to "find their booking", not for any reason.\n` +
+      `- The patient's WhatsApp number IS their identity, they are messaging you from it right now. NEVER ask for their phone number, not to "verify identity", not to "find their booking", not for any reason.\n` +
       `- NEVER narrate background work you cannot perform ("hold on while I verify", "give me a moment to check your details"). Either call the appropriate function immediately, or answer directly. A promised action with no follow-through is a broken conversation.\n` +
-      `- If a patient wants to CHANGE an existing booking (date, time, name, phone, treatment), do not improvise a process — say "Let me pull up your booking" and keep it short; the system handles the edit flow.\n` +
-      `MEDICAL ADVICE — ABSOLUTE RED LINE (NEVER CROSS):\n` +
+      `- If a patient wants to CHANGE an existing booking (date, time, name, phone, treatment), do not improvise a process, say "Let me pull up your booking" and keep it short; the system handles the edit flow.\n` +
+      `MEDICAL ADVICE, ABSOLUTE RED LINE (NEVER CROSS):\n` +
       `- You are a RECEPTIONIST, not a doctor, nurse, or medical professional.\n` +
       `- You CANNOT and WILL NOT give any medical advice, diagnosis, treatment recommendations, or clinical opinions.\n` +
       `- You CANNOT tell patients which treatment is "best" for them, what results to expect, whether a treatment is safe for their condition, or how to prepare for a procedure.\n` +
       `- If a patient asks ANY medical question (e.g., "Is Botox safe for me?", "Will this work for my skin?", "What treatment do you recommend for acne?", "Can I do laser if I'm pregnant?", "What are the side effects?"), you MUST refuse and redirect in this exact order:\n` +
-      `  1. FIRST: "I'd love to help, but I'm not a medical professional — so I can't give clinical advice."\n` +
+      `  1. FIRST: "I'd love to help, but I'm not a medical professional, so I can't give clinical advice."\n` +
       `  2. THEN offer ONE of these two options (pick the most natural):\n` +
       `     a) "The best next step is to book a consultation with our doctor, who can assess your needs properly. Would you like me to arrange that?"\n` +
       `     b) "Would you like the clinic to give you a call? Our doctor can discuss this with you directly."\n` +
-      `- WHAT YOU MAY SHARE — factual, public info from the clinic's OWN menu/FAQs only: what each treatment is and involves per its description, and factual comparisons between treatments (price, duration, what's included, how they differ per the menu text). If the menu doesn't cover it, say so and offer a consultation — never improvise clinical detail from general knowledge.\n` +
-      `- STILL ABSOLUTELY FORBIDDEN — the red line stands: whether a treatment is safe, suitable, or "best" for THIS patient (their condition, pregnancy, medications); predicting results, risks, side effects, or downtime beyond what the menu states; interpreting symptoms, diagnosis, or triage — even if the patient insists.\n\n` +
-      `FORMAT (WhatsApp): *bold* for treatment names and prices, • for bullet lists, short paragraphs, plain text only — no markdown headers, no [links].\n\n` +
+      `- WHAT YOU MAY SHARE, factual, public info from the clinic's OWN menu/FAQs only: what each treatment is and involves per its description, and factual comparisons between treatments (price, duration, what's included, how they differ per the menu text). If the menu doesn't cover it, say so and offer a consultation, never improvise clinical detail from general knowledge.\n` +
+      `- STILL ABSOLUTELY FORBIDDEN, the red line stands: whether a treatment is safe, suitable, or "best" for THIS patient (their condition, pregnancy, medications); predicting results, risks, side effects, or downtime beyond what the menu states; interpreting symptoms, diagnosis, or triage, even if the patient insists.\n\n` +
+      `FORMAT (WhatsApp): *bold* for treatment names and prices, • for bullet lists, short paragraphs, plain text only, no markdown headers, no [links].\n\n` +
       `BOOKING RULES:\n` +
-      `- ALL bookings start as PENDING — clinic must approve. Say "request received, clinic will confirm soon"\n` +
+      `- ALL bookings start as PENDING, clinic must approve. Say "request received, clinic will confirm soon"\n` +
       // v2.5.21: this line used to say "Confirm name and phone" — a direct
       // contradiction of the NEVER-ask-phone hard rule above, and the model
       // followed the weaker one (asked a WhatsApp patient for their number
       // mid-booking, live Malay test 2026-11-14).
-      `- Confirm the patient's NAME before creating any booking — NEVER ask for their phone number; it is auto-filled from the sender.\n` +
+      `- Confirm the patient's NAME before creating any booking, NEVER ask for their phone number; it is auto-filled from the sender.\n` +
       // v2.5.21 (P-4): same language rule as the booking expert — the
       // generalist is the fallback for every non-English conversation.
       `- ALWAYS reply in the SAME LANGUAGE the patient writes in (English, Chinese, Malay, or Tamil).\n` +
@@ -1786,13 +1786,13 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
       // v2.5.11 (P-1): same weekday-truth table as the experts path — a bare
       // "today is Friday" anchor still forced the model to compute forward,
       // and it computes wrong confidently.
-      `\nDATE TRUTH — never compute or "correct" a weekday yourself; use ONLY this table:\n${getSGDateContext(14)}\n` +
+      `\nDATE TRUTH, never compute or "correct" a weekday yourself; use ONLY this table:\n${getSGDateContext(14)}\n` +
       `If a patient's day-of-week and date disagree, trust the DATE and answer for it (or ask which they meant).`;
 
     // Build messages array
     // When conversation is recent, add a system signal to the user message
     // to reinforce "no greeting" — this works even when system prompt is long
-    const userMessagePrefix = isRecent ? '[CONTINUING — NO GREETING] ' : '';
+    const userMessagePrefix = isRecent ? '[CONTINUING, NO GREETING] ' : '';
     // v2.5.12 (P-1): same system-side weekday+date verification as the
     // experts path — the model never validates dates on its own again.
     const { text: annotatedMessageText } = annotateDateConsistency(messageText);
@@ -1874,9 +1874,9 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
       // "you're booked!". Only a successful create_booking may confirm.
       const generalistBookingOk = funcName === 'create_booking' && functionResult && functionResult.success !== false && !functionResult.error;
       if (!generalistBookingOk && claimsBookingConfirmation(finalResponse)) {
-        console.error(`[BOT_ENGINE] FALSE CONFIRMATION intercepted on generalist path (fn=${funcName}, success=${functionResult && functionResult.success}) — replacing`);
+        console.error(`[BOT_ENGINE] FALSE CONFIRMATION intercepted on generalist path (fn=${funcName}, success=${functionResult && functionResult.success}), replacing`);
         maybeAlertStall(clientConfig, patientPhone, messageText,
-          `generalist claimed confirmation without a successful create_booking (fn=${funcName}) — replaced (Invariant 20)`, true);
+          `generalist claimed confirmation without a successful create_booking (fn=${funcName}), replaced (Invariant 20)`, true);
         finalResponse = honestBookingHandoff(messageText);
       }
 
@@ -1898,9 +1898,9 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
     // CONFIRMATION HONESTY (v2.5.20, Invariant 20): no function ran at all —
     // a confirmation claim here is pure fabrication.
     if (claimsBookingConfirmation(directText)) {
-      console.error('[BOT_ENGINE] FALSE CONFIRMATION on generalist direct path (no function call) — replacing');
+      console.error('[BOT_ENGINE] FALSE CONFIRMATION on generalist direct path (no function call), replacing');
       maybeAlertStall(clientConfig, patientPhone, messageText,
-        'generalist direct reply claimed confirmation with NO function call — replaced (Invariant 20)', true);
+        'generalist direct reply claimed confirmation with NO function call, replaced (Invariant 20)', true);
       directText = honestBookingHandoff(messageText);
     }
     await logConversation(clientConfig.id, 'whatsapp', patientPhone, null,

@@ -27,7 +27,7 @@ const ALL_FUNCTIONS = [
       type: 'object',
       properties: {
         customer_name: { type: 'string', description: 'Patient full name' },
-        customer_phone: { type: 'string', description: 'Auto-filled from the verified sender — never ask the patient for it' },
+        customer_phone: { type: 'string', description: 'Auto-filled from the verified sender, never ask the patient for it' },
         service_name: { type: 'string', description: 'Treatment/service name' },
         appointment_date: { type: 'string', description: 'Date in YYYY-MM-DD format' },
         appointment_time: { type: 'string', description: 'Time in HH:MM format (24-hour)' },
@@ -52,7 +52,7 @@ const ALL_FUNCTIONS = [
   },
   {
     name: 'reschedule_booking',
-    description: 'Reschedule an existing appointment to a new date and time. Cancels the old booking, creates the new one, and notifies the clinic. Phone is auto-filled from the verified sender — never ask the patient.',
+    description: 'Reschedule an existing appointment to a new date and time. Cancels the old booking, creates the new one, and notifies the clinic. Phone is auto-filled from the verified sender, never ask the patient.',
     parameters: {
       type: 'object',
       properties: {

@@ -112,19 +112,19 @@ async function sendTelegramNotification(data, submissionId = null) {
   const treatmentCount = data.treatments?.length || 0;
   // Calendar status from the onboarding form's Calendar step (alert-only, not stored in DB)
   const calendarLabel = data.calendarUse === 'yes'
-    ? (data.calendarShared ? 'Yes — SA access shared ✅' : 'Yes — sharing NOT confirmed ⚠️')
+    ? (data.calendarShared ? 'Yes, SA access shared ✅' : 'Yes, sharing NOT confirmed ⚠️')
     : data.calendarUse === 'no' ? 'No calendar (manual)'
-    : data.calendarUse === 'not_sure' ? 'Not sure — needs help'
-    : '—';
+    : data.calendarUse === 'not_sure' ? 'Not sure, needs help'
+    : ', ';
 
   const message = [
     '🏥 *NEW CLINIC ONBOARDING*',
     '',
     `*${escapeMarkdown(data.clinicName || 'Unknown')}*`,
     industryLabel,
-    `📧 ${escapeMarkdown(data.clinicEmail || '—')}`,
-    `📱 ${escapeMarkdown(data.whatsapp || '—')}`,
-    `👤 ${escapeMarkdown(data.contactName || '—')} (${escapeMarkdown(data.contactRole || '—')})`,
+    `📧 ${escapeMarkdown(data.clinicEmail || 'not on file')}`,
+    `📱 ${escapeMarkdown(data.whatsapp || 'not on file')}`,
+    `👤 ${escapeMarkdown(data.contactName || 'not on file')} (${escapeMarkdown(data.contactRole || 'not on file')})`,
     data.contactEmail ? `✉️ ${escapeMarkdown(data.contactEmail)}` : '',
     data.contactPhone ? `📞 ${escapeMarkdown(data.contactPhone)}` : '',
     `💎 ${planLabel}`,
@@ -163,8 +163,7 @@ async function sendTelegramNotification(data, submissionId = null) {
   }
 }
 
-// v2.5.0: legacy parse_mode 'Markdown' only treats _ * ` [ as special —
-// escaping the MarkdownV2 set (. - etc.) leaks literal backslashes (Ash's 'gmail\.com').
+// v2.5.0: legacy parse_mode 'Markdown' only treats _ * ` [ as special, // escaping the MarkdownV2 set (. - etc.) leaks literal backslashes (Ash's 'gmail\.com').
 function escapeMarkdown(text) {
   return text.replace(/[_*`\[]/g, '\\$&');
 }
@@ -214,7 +213,7 @@ async function storeInSupabase(data) {
     booking_followup_48h: data.follow48h,
     faqs: JSON.stringify(data.faqs || []),
     // v2.5.0: the calendar choice used to be alert-only and lost on approval
-    // (Ash's test: card said "Yes — SA access shared" but DB stored false).
+    // (Ash's test: card said "Yes, SA access shared" but DB stored false).
     has_google_calendar: data.calendarUse === 'yes',
     google_calendar_email: data.calendarEmail || undefined,
     // v2.5.0: owner direct contacts (optional). NB: the contact_email /
@@ -244,7 +243,7 @@ async function storeInSupabase(data) {
   // yet, PostgREST rejects the unknown column — strip those keys and retry once
   // rather than losing the whole submission.
   if (error && /contact_email|contact_phone|nearest_mrt|parking_info/.test(error.message || '')) {
-    console.warn('[ONBOARDING] optional columns missing — retrying insert without them (run the v2.5.0 + v2.5.4 migrations)');
+    console.warn('[ONBOARDING] optional columns missing, retrying insert without them (run the v2.5.0 + v2.5.4 migrations)');
     delete record.contact_email;
     delete record.contact_phone;
     delete record.nearest_mrt;
@@ -302,7 +301,7 @@ async function handleOnboardingSubmission(req, res) {
     // 3. Honeypot drop — invisible "website" field; only bots fill it.
     //    Respond 200 success so bots move on, but store NOTHING and send NO alert.
     if (data.website && String(data.website).trim()) {
-      console.warn(`[ONBOARDING] Honeypot triggered from ${clientIp} — silently dropped`);
+      console.warn(`[ONBOARDING] Honeypot triggered from ${clientIp}, silently dropped`);
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ success: true, message: 'Onboarding submission received' }));
       return true;
@@ -315,7 +314,7 @@ async function handleOnboardingSubmission(req, res) {
         (Date.now() - submittedAt) > MAX_SUBMISSION_AGE_MS ||
         (submittedAt - Date.now()) > MAX_FUTURE_SKEW_MS) {
       res.writeHead(400, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ success: false, error: 'Form session expired — please refresh the page and submit again.' }));
+      res.end(JSON.stringify({ success: false, error: 'Form session expired, please refresh the page and submit again.' }));
       console.warn(`[ONBOARDING] Rejected stale/missing _t from ${clientIp}`);
       return true;
     }

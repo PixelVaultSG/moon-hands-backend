@@ -87,7 +87,7 @@ async function executeTier2(clinicId, submission, clinicEmail, clinicPhone) {
 
   // Step 4: Create guided onboarding tracker in Supabase
   await createGuidedTracker(clinicId, gaps);
-  steps.push({ step: 4, status: 'active', label: 'Guided tracker created — Kimi will follow up every 24h' });
+  steps.push({ step: 4, status: 'active', label: 'Guided tracker created, Kimi will follow up every 24h' });
 
   // Step 5: Notify Owner
   await notifyOwnerTier2(clinicId, submission, gaps);
@@ -147,7 +147,7 @@ function identifyGaps(submission) {
 2. Click "Start Verification"
 3. Upload: Business Registration (ACRA), Utility bill, or Bank statement
 4. Verification takes 1-3 business days
-5. You can continue setup — we'll connect everything and it goes live once verified`,
+5. You can continue setup, we'll connect everything and it goes live once verified`,
       eta: '1-3 days (Meta reviews)',
     });
   }
@@ -189,7 +189,7 @@ function buildTier2InitiationMessage(clinicName, gaps) {
 
   return `Hi ${clinicName}! 👋 I'm ${process.env.DEFAULT_AI_NAME || 'Alex'} from Moon Hands.
 
-Great news — your onboarding form is received! I noticed you selected "Not Sure" for a few items, so I'm here to walk you through it. No stress — we'll get you live quickly.
+Great news, your onboarding form is received! I noticed you selected "Not Sure" for a few items, so I'm here to walk you through it. No stress, we'll get you live quickly.
 
 ${firstGap ? `First, let's tackle: *${firstGap.question}*
 
@@ -287,7 +287,7 @@ function getClinicWebhookUrl(clinicId, token) {
   return `${baseUrl}/webhook/whatsapp?clinic_id=${clinicId}&token=${token}`;
 }
 
-// ─── EMAIL SENDERS (placeholder — uses existing welcome-email.js) ─
+// ─── EMAIL SENDERS (placeholder, uses existing welcome-email.js) ─
 
 async function sendTier1Email(to, submission, signupUrl, webhookUrl) {
   // Uses the existing email system

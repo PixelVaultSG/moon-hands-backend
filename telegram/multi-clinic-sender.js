@@ -20,7 +20,7 @@ const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 
 async function getClinicTelegramChats(clinicId) {
   if (!clinicId) {
-    console.error('[MULTI_CLINIC] ❌ NO clinicId provided — notification BLOCKED');
+    console.error('[MULTI_CLINIC] ❌ NO clinicId provided, notification BLOCKED');
     return { clinicChats: [], adminChatId: null, clinicName: 'Unknown' };
   }
   
@@ -40,7 +40,7 @@ async function getClinicTelegramChats(clinicId) {
     if (!client) {
       // NEVER null the admin fallback: a DB hiccup must not silence
       // notifications entirely — the admin copy is the last line of defense.
-      console.error(`[MULTI_CLINIC] ❌ Clinic ${clinicId} not found in DB — falling back to admin-only`);
+      console.error(`[MULTI_CLINIC] ❌ Clinic ${clinicId} not found in DB, falling back to admin-only`);
       return { clinicChats: [], adminChatId: process.env.TELEGRAM_ADMIN_CHAT_ID || null, clinicName: 'Unknown Clinic' };
     }
     
@@ -56,7 +56,7 @@ async function getClinicTelegramChats(clinicId) {
     
   } catch (err) {
     // NEVER null the admin fallback (see above)
-    console.error(`[MULTI_CLINIC] ❌ DB error for clinic ${clinicId}:`, err.message, '— falling back to admin-only');
+    console.error(`[MULTI_CLINIC] ❌ DB error for clinic ${clinicId}:`, err.message, ', falling back to admin-only');
     return { clinicChats: [], adminChatId: process.env.TELEGRAM_ADMIN_CHAT_ID || null, clinicName: 'Unknown Clinic' };
   }
 }
@@ -150,7 +150,7 @@ async function sendClinicNotification(clinicId, message, options = {}) {
           body: JSON.stringify(buildBody())
         });
         if (resp.ok) {
-          if (plainTextOnly) console.warn(`[MULTI_CLINIC] ⚠ Sent to ${chatId} as PLAIN TEXT after markdown rejection — check message for metachars`);
+          if (plainTextOnly) console.warn(`[MULTI_CLINIC] ⚠ Sent to ${chatId} as PLAIN TEXT after markdown rejection, check message for metachars`);
           // v2.3.8: capture message_id so callers can settle keyboards later
           // (attendance cross-message sync). Best-effort — a stub/proxy
           // without a parseable body must never break a successful send.

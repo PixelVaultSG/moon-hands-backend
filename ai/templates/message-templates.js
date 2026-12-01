@@ -36,8 +36,7 @@ Your appointment is confirmed:
 
 Need to reschedule? Just reply "reschedule" and we'll find a new slot for you.
 
-See you soon!
-— {{ai_agent_name}}`,
+See you soon! {{ai_agent_name}}`,
     footer: 'Reply STOP to opt out of notifications.',
   },
 
@@ -51,9 +50,7 @@ See you soon!
 
 Your {{treatment_name}} appointment is {{date}} at {{time}}.
 
-Reply CONFIRM to confirm, or CANCEL if you need to reschedule.
-
-— {{clinic_name}}`,
+Reply CONFIRM to confirm, or CANCEL if you need to reschedule. {{clinic_name}}`,
     footer: 'Reply STOP to opt out of notifications.',
   },
 
@@ -67,9 +64,7 @@ Reply CONFIRM to confirm, or CANCEL if you need to reschedule.
 
 How was your {{treatment_name}} experience? We'd love your feedback.
 
-Ready for your next session? Reply "book" and we'll find you a slot.
-
-— {{ai_agent_name}} at {{clinic_name}}`,
+Ready for your next session? Reply "book" and we'll find you a slot. {{ai_agent_name}} at {{clinic_name}}`,
     footer: 'Reply STOP to opt out of notifications.',
   },
 
@@ -100,9 +95,7 @@ What can I help you with today?`,
 
 Your appointment for {{treatment_name}} on {{date}} at {{time}} has been cancelled.
 
-No worries — when you're ready to rebook, just send us a message anytime.
-
-— {{ai_agent_name}}`,
+No worries, when you're ready to rebook, just send us a message anytime. {{ai_agent_name}}`,
     footer: 'Reply STOP to opt out of notifications.',
   },
 };

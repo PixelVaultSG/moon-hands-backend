@@ -214,7 +214,7 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({
       status: 'ok',
       service: 'moon-hands',
-      version: '2.5.32',
+      version: '2.5.33',
       webhook: !!webhookHandler,
       telegram: telegramOk,
       // v2.5.2: real polling telemetry — a deaf bot must be VISIBLE, not green
@@ -344,7 +344,7 @@ const server = http.createServer(async (req, res) => {
     const expectedKey = process.env.API_KEY || process.env.WEBHOOK_SECRET;
     if (!expectedKey || apiKey !== expectedKey) {
       res.writeHead(401, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ error: 'Unauthorized — valid x-api-key required' }));
+      res.end(JSON.stringify({ error: 'Unauthorized, valid x-api-key required' }));
       console.warn(`[SECURITY] Unauthorized /debug access from ${req.headers['x-forwarded-for'] || 'unknown'}`);
       return;
     }
@@ -428,17 +428,17 @@ setTimeout(async () => {
       return;
     }
     const report = await calendarSelfCheck(clinics || []);
-    const lines = [`🚀 v2.5.32 boot calendar canary`, ''];
+    const lines = [`🚀 v2.5.33 boot calendar canary`, ''];
     for (const c of report.clinics) {
-      lines.push(`${c.ok ? '✅' : '❌'} ${c.name} — ${c.detail}`);
+      lines.push(`${c.ok ? '✅' : '❌'} ${c.name}, ${c.detail}`);
       if (!c.ok) console.error(`[BOOT_CANARY] ${c.name}: ${c.detail}`);
     }
-    lines.push(`${report.holiday.ok ? '✅' : '❌'} SG public holidays — ${report.holiday.detail}`);
+    lines.push(`${report.holiday.ok ? '✅' : '❌'} SG public holidays, ${report.holiday.detail}`);
     if (!report.holiday.ok) console.error(`[BOOT_CANARY] holidays: ${report.holiday.detail}`);
     const anyFail = report.clinics.some(c => !c.ok) || !report.holiday.ok;
     if (anyFail) lines.push('', 'Fix: share the clinic Google Calendar with moon-hands-calendar@moon-hands.iam.gserviceaccount.com ("Make changes to events"), or run /calcheck to re-test.');
     await notifyAdmin(lines.join('\n'));
-    console.log(`[BOOT_CANARY] done — ${report.clinics.filter(c => c.ok).length}/${report.clinics.length} clinic calendars OK, holidays ${report.holiday.ok ? 'OK' : 'FAIL'}`);
+    console.log(`[BOOT_CANARY] done, ${report.clinics.filter(c => c.ok).length}/${report.clinics.length} clinic calendars OK, holidays ${report.holiday.ok ? 'OK' : 'FAIL'}`);
   } catch (canaryErr) {
     console.error('[BOOT_CANARY] crashed (non-fatal):', canaryErr.message);
   }

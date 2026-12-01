@@ -89,7 +89,7 @@ async function sendClinicSummary(clinic, today) {
 
   // Build the message
   const lines = [
-    `📅 *Today's Appointments — ${clinic.name}*`,
+    `📅 *Today's Appointments - ${clinic.name}*`,
     `${today} (${new Date().toLocaleDateString('en-SG', { weekday: 'long' })})
 \n`,
     `You have *${appointments.length}* appointment(s) today:\n`,
@@ -137,7 +137,7 @@ async function sendClinicSummary(clinic, today) {
       .map(d => ({ chatId: d.chatId, messageId: d.messageId }));
     if (refs.length > 0) await kvSet(`attsum:${clinic.id}:${today}`, { refs });
   } else {
-    console.error(`[DAILY_SUMMARY] ❌ Summary for ${clinic.slug} reached NOBODY — check telegram_chat_ids`);
+    console.error(`[DAILY_SUMMARY] ❌ Summary for ${clinic.slug} reached NOBODY, check telegram_chat_ids`);
   }
 }
 
@@ -222,7 +222,7 @@ async function sendPostAppointmentChecks() {
 
           console.log(`[DAILY_SUMMARY] ✅ Sent attendance check for ${appt.customer_name}`);
         } else {
-          console.error(`[DAILY_SUMMARY] ❌ Attendance check for ${appt.customer_name} reached NOBODY — will retry next tick`);
+          console.error(`[DAILY_SUMMARY] ❌ Attendance check for ${appt.customer_name} reached NOBODY, will retry next tick`);
         }
       } catch (err) {
         console.error(`[DAILY_SUMMARY] Failed to send check:`, err.message);
@@ -423,7 +423,7 @@ function startDailySummaryScheduler() {
   const msUntilNext = nextRun - sgtNow;
   const msPerDay = 24 * 60 * 60 * 1000;
 
-  console.log(`[DAILY_SUMMARY] Scheduler started — next summary: ${nextRun.toISOString()} (in ${(msUntilNext / 3600000).toFixed(1)}h)`);
+  console.log(`[DAILY_SUMMARY] Scheduler started, next summary: ${nextRun.toISOString()} (in ${(msUntilNext / 3600000).toFixed(1)}h)`);
 
   setTimeout(() => {
     sendDailySummary();

@@ -209,7 +209,7 @@ function runRoundtable(topic, details = '') {
   const timestamp = new Date().toISOString();
   
   console.log(`\n═══════════════════════════════════════════════════════════════`);
-  console.log(`  STAFF ROUNDTABLE — ${topic}`);
+  console.log(`  STAFF ROUNDTABLE, ${topic}`);
   console.log(`  ${timestamp}`);
   console.log(`═══════════════════════════════════════════════════════════════\n`);
   

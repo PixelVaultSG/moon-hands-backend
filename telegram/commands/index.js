@@ -27,7 +27,7 @@ function formatConfig(config, client) {
     .join('\n') || '  Not set';
 
   const faqs = (config.faqs || [])
-    // FAQ entries come in two shapes: {question} (aesthetic) and {q} (chiro) — v2.2.3
+    // FAQ entries come in two shapes: {question} (aesthetic) and {q} (chiro), v2.2.3
     .map((f, i) => `  ${i + 1}. ${escapeMarkdown(f.question || f.q || '(untitled)')}`)
     .join('\n') || '  None';
 
@@ -59,7 +59,7 @@ async function safeReplyMD(ctx, text) {
   try {
     await ctx.replyWithMarkdownV2(text);
   } catch {
-    // Plain-text fallback — strip markdown markers AND escape backslashes
+    // Plain-text fallback, strip markdown markers AND escape backslashes
     // so "50\-$100" doesn't show up literally as "50\-$100"
     await ctx.reply(text.replace(/\\([_*[\]()~`>#+\-=|{}.!])/g, '$1').replace(/[*_]/g, ''));
   }
@@ -267,7 +267,7 @@ async function handleViewConfig(ctx, providedSlug = null) {
 
 async function handleAddService(ctx) {
   // Parse: /addservice <slug> "Service Name" <price> <duration>
-  // Price can be fixed ($350) or a range ("$50-$100") — ranges may be quoted.
+  // Price can be fixed ($350) or a range ("$50-$100"), ranges may be quoted.
   const { normalizePrice } = require('../../utils/price');
   const args = ctx.message.text.split(/\s+/);
   if (args.length < 5) {
@@ -293,7 +293,7 @@ async function handleAddService(ctx) {
       `Your input: ${raw.substring(0, 60)}\n\n` +
       'Tips:\n' +
       '1. Use straight quotes: "Service Name" (not curly quotes)\n' +
-      '2. Price can be fixed ($350) or a range ("$50-$100" — quote it)\n' +
+      '2. Price can be fixed ($350) or a range ("$50-$100", quote it)\n' +
       '3. Duration is in minutes: 60\n\n' +
       'Example: /addservice pixelvault "HIFU Treatment" $350 60'
     );
@@ -453,7 +453,7 @@ async function handleUpdateHours(ctx) {
 async function handleSetBooking(ctx) {
   const args = ctx.message.text.split(/\s+/);
   if (args.length < 4) {
-    return ctx.reply('⚠️ Usage: `/setbooking <slug> <setting> <value>`\n\nSettings:\n• `booking_allow_same_day` — on/off\n• `booking_min_notice_hours` — 0-48\n• `booking_max_advance_days` — 1-90\n\nExample: `/setbooking spine-co-chiropractic-demo booking_allow_same_day off`', { parse_mode: 'Markdown' });
+    return ctx.reply('⚠️ Usage: `/setbooking <slug> <setting> <value>`\n\nSettings:\n• `booking_allow_same_day`, on/off\n• `booking_min_notice_hours`, 0-48\n• `booking_max_advance_days`, 1-90\n\nExample: `/setbooking spine-co-chiropractic-demo booking_allow_same_day off`', { parse_mode: 'Markdown' });
   }
 
   const [_, slug, field, value] = args;
@@ -621,7 +621,7 @@ async function handleUsage(ctx, providedSlug = null) {
   const client = await db.getClientBySlug(slug);
   if (!client) return ctx.reply(`❌ Client "${slug}" not found. Use /clients to see available slugs.`);
 
-  // v2.5.25 (A-3): SG calendar day — matches incrementDailyUsage's bucket
+  // v2.5.25 (A-3): SG calendar day, matches incrementDailyUsage's bucket
   const today = require('../../utils/date-helpers').getTodaySG();
   const usage = await db.getDailyUsage(today);
   const clientUsage = usage.find(u => u.client_id === client.id);
@@ -636,7 +636,7 @@ async function handleUsage(ctx, providedSlug = null) {
   const status = (pct) => pct > 100 ? '🔴' : pct > 80 ? '🟡' : '🟢';
 
   // Moon Hands admin sees the internal split (template = free, AI = payable).
-  // Clinic staff see ONLY the total — the hardcoded/AI split is never exposed to clinics,
+  // Clinic staff see ONLY the total, the hardcoded/AI split is never exposed to clinics.
   // so message value stays flat and Premium (unlimited) remains the obvious upgrade.
   const isRequesterAdmin = ctx.from && String(ctx.from.id) === String(process.env.TELEGRAM_ADMIN_CHAT_ID);
 
@@ -687,7 +687,7 @@ async function handleHealth(ctx) {
 
 async function handleSecurity(ctx) {
   // v2.2.3: read security_events directly. The security_dashboard VIEW this
-  // used before does not exist in the database — /security silently showed
+  // used before does not exist in the database, /security silently showed
   // "baselines building" forever.
   try {
     const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
@@ -741,7 +741,7 @@ async function handleSecurity(ctx) {
 }
 
 async function handleThreats(ctx) {
-  // v2.2.3: query security_events (real table) — active_threats never existed.
+  // v2.2.3: query security_events (real table), active_threats never existed.
   try {
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
     const { data: threats, error } = await db.supabase
@@ -761,7 +761,7 @@ async function handleThreats(ctx) {
 
     threats.forEach((t, i) => {
       const emoji = t.severity === 'critical' ? '🚨' : '🔴';
-      // details column is TEXT — writers store serialized JSON; parse it back.
+      // details column is TEXT, writers store serialized JSON; parse it back.
       let det = t.details;
       if (typeof det === 'string') { try { det = JSON.parse(det || '{}'); } catch { det = {}; } }
       const desc = (det && det.description) ? String(det.description) : '(no description)';
@@ -834,7 +834,7 @@ Synced 2026-11-13 (v2.5.0): chiro + aesthetic fixtures, alt-time flow, delivery-
     { parse_mode: 'Markdown' }).catch(() => {});
   for (let i = 0; i < SAMPLES.length; i++) {
     const s = SAMPLES[i];
-    // v2.5.0: tolerate slug/label entries — previously printed "undefined"
+    // v2.5.0: tolerate slug/label entries, previously printed "undefined"
     const text = `[${i + 1}/${SAMPLES.length}] ${s.name || s.label || s.slug || 'SAMPLE'}
 
 ${s.text}`;
@@ -1012,7 +1012,7 @@ async function handleUnsuspend(ctx, providedSlug = null) {
 
 // ─── NOTIFICATION OBSERVABILITY (v2.2.3) ─────────────────────────
 
-// /testnotify <slug> — fire a REAL test notification through the multi-clinic
+// /testnotify <slug>, fire a REAL test notification through the multi-clinic
 // sender and report exactly which chats received it. Admin-only.
 async function handleTestNotify(ctx) {
   const args = (ctx.message?.text || '').split(/\s+/);
@@ -1029,12 +1029,12 @@ async function handleTestNotify(ctx) {
     `${ok ? '✅' : '❌'} Test notification for *${client.name}*\n\n` +
     `Clinic chats reached: ${result.sentTo.length}\n` +
     `Admin copy delivered: ${result.adminSent ? 'yes' : 'no'}\n\n` +
-    (ok ? 'Check the clinic Telegram chat(s) for the 🧪 message.' : 'NOTHING was delivered — check Render logs and /notiflog.'),
+    (ok ? 'Check the clinic Telegram chat(s) for the 🧪 message.' : 'NOTHING was delivered, check Render logs and /notiflog.'),
     { parse_mode: 'Markdown' }
   );
 }
 
-// /notiflog — last 10 delivery receipts (success AND failure). Admin-only.
+// /notiflog, last 10 delivery receipts (success AND failure). Admin-only.
 async function handleNotifLog(ctx) {
   const { getDeliveryLog } = require('../multi-clinic-sender');
   const entries = await getDeliveryLog(10);

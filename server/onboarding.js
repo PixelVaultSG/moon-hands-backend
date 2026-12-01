@@ -303,7 +303,7 @@ async function sendTelegramAlert(submission) {
       `⏰ Trial ends: ${new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toLocaleDateString('en-GB', { timeZone: 'Asia/Singapore' })}`,
       ``,
       `*Actions:*`,
-      `1\. Clinic is on 14\\-day trial — bot is LIVE now`,
+      `1\. Clinic is on 14\\-day trial, bot is LIVE now`,
       `2\. Guide clinic to set up 360dialog`,
       `3\. Collect payment BEFORE trial ends`,
       `4\. After payment: update status to active`,
@@ -402,7 +402,7 @@ async function handleOnboarding(req, res) {
     // Step 6: Send Telegram alert to Pixel Vault admin with payment details
     await sendTelegramAlert(submission);
     
-    // Step 7: Return success — trial starts immediately
+    // Step 7: Return success, trial starts immediately
     const trialEndDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
     return res.writeHead(201, { 'Content-Type': 'application/json' }).end(JSON.stringify({
       status: 'success',

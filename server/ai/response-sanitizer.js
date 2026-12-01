@@ -103,7 +103,7 @@ function sanitizeResponse(text, context = {}) {
   // MADS Layer 3: clinical advice in the response = replace entire message.
   // Last line of defense — Layers 1 (prompt) and 2 (classifier) come first.
   if (MEDICAL_ADVICE_TEST.some(p => p.test(text))) {
-    console.warn('[SANITIZER] MADS Layer 3 caught clinical advice — replaced with safe redirect');
+    console.warn('[SANITIZER] MADS Layer 3 caught clinical advice, replaced with safe redirect');
     return MEDICAL_SAFE_REDIRECT;
   }
 

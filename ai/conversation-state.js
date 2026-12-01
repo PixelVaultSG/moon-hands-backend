@@ -106,7 +106,7 @@ const FOLLOW_UP_DELAYS_MS = {
 };
 
 const FOLLOW_UP_MESSAGES = {
-  [FOLLOW_UP_STAGES.FIRST_REMINDER]: "Just checking in — are you still interested in booking? Let me know if you need help choosing a treatment or date 😊",
+  [FOLLOW_UP_STAGES.FIRST_REMINDER]: "Just checking in, are you still interested in booking? Let me know if you need help choosing a treatment or date 😊",
   [FOLLOW_UP_STAGES.SECOND_REMINDER]: "I don't want you to miss out on your preferred slot! Reply whenever you're ready, or I can help you find the best availability 📅",
   [FOLLOW_UP_STAGES.FINAL_REMINDER]: "No worries if you're busy! I'll be here when you're ready. Just send a message and I'll pick up where we left off 👋",
 };
@@ -465,6 +465,7 @@ function extractBookingFields(message, services = []) {
     /\b(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)\b(?=\s*(?:at\b|@|\d|,|\.|$|\?|!))/i,
     /\btmr\b|\btmrw\b/i,
     /tomorrow/i,
+    /\btoday\b/i, // v2.5.33: "Today" fell through every pattern and hit "didn't catch the date"
     /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}\b/i,
     /\b\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i,
     /\d{4}-\d{2}-\d{2}/,

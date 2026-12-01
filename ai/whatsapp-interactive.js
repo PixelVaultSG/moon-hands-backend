@@ -162,7 +162,7 @@ function getServiceListMessage(services) {
   const rows = services.slice(0, 10).map((s, i) => ({
     id: `service_${i}`,
     title: s.name,
-    description: `${s.price || ''} ${s.duration || ''} — ${s.description?.substring(0, 40) || ''}`
+    description: `${s.price || ''} ${s.duration || ''}, ${s.description?.substring(0, 40) || ''}`
   }));
   
   return buildListMessage({
@@ -383,7 +383,7 @@ function getTreatmentsByCategoryMessage(categoryName, services) {
   const rows = services.slice(0, 9).map((s, i) => ({
     id: `svc_${s.name.toLowerCase().replace(/\s+/g, '_')}`,
     title: s.name,
-    description: `${s.price || ''} ${s.duration ? '— ' + s.duration + 'min' : ''}`.trim()
+    description: `${s.price || ''} ${s.duration ? ', ' + s.duration + 'min' : ''}`.trim()
   }));
   rows.push({
     id: 'nav_categories',

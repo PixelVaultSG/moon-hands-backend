@@ -1,5 +1,5 @@
 /**
- * Moon Hands — Intrusion Detection & Activity Monitoring System
+ * Moon Hands, Intrusion Detection & Activity Monitoring System
  * Tracks ALL access to: GitHub, Render, Supabase, Telegram, WhatsApp, Website
  * 
  * Identity model:
@@ -59,7 +59,7 @@ function classifyActor(req) {
     return { actor: 'Master', trustLevel: 'trusted', deviceId: fp };
   }
   
-  // Unknown — potential intruder
+  // Unknown, potential intruder
   return { actor: 'unknown', trustLevel: 'unverified', deviceId: fp };
 }
 
@@ -167,7 +167,7 @@ const SUSPICIOUS_PATTERNS = [
     id: 'rate_limit_triggered',
     check: (event) => event.category === 'rate_limit',
     severity: 'high',
-    description: 'Rate limit triggered — possible abuse or attack',
+    description: 'Rate limit triggered, possible abuse or attack',
   },
   {
     id: 'cost_anomaly',
@@ -179,7 +179,7 @@ const SUSPICIOUS_PATTERNS = [
     id: 'github_token_exposed',
     check: (event) => event.action === 'github_token_usage' && event.actor === 'unknown',
     severity: 'critical',
-    description: 'GitHub token used by unknown actor — REVOKE IMMEDIATELY',
+    description: 'GitHub token used by unknown actor, REVOKE IMMEDIATELY',
   },
   {
     id: 'mass_data_access',
@@ -192,7 +192,7 @@ const SUSPICIOUS_PATTERNS = [
       return recent.length >= 20; // 20+ data access in 5 min
     },
     severity: 'critical',
-    description: 'Mass data access pattern — possible data exfiltration',
+    description: 'Mass data access pattern, possible data exfiltration',
   },
 ];
 
@@ -228,7 +228,7 @@ async function logEvent(event) {
     const { error } = await supabase.from('audit_log').insert([payload]);
     if (error && error.code === '23514') {
       // v2.4.0: audit_log has a category CHECK constraint. Unknown categories
-      // (e.g. 'calendar_operation') were rejected and lost — every calendar
+      // (e.g. 'calendar_operation') were rejected and lost, every calendar
       // audit write has silently failed since the table existed. Fall back to
       // 'general' and preserve the real category in details.
       const fallback = {
@@ -301,7 +301,7 @@ async function notifyAdmin(message) {
   const botToken = process.env.TELEGRAM_BOT_TOKEN;
   const chatId = process.env.TELEGRAM_ADMIN_CHAT_ID;
   if (!botToken || !chatId) {
-    console.warn('[ALERT] Telegram admin channel not configured — alert suppressed:', message);
+    console.warn('[ALERT] Telegram admin channel not configured, alert suppressed:', message);
     return false;
   }
   try {
@@ -378,7 +378,7 @@ function monitorWebhook(handler) {
         category: 'unauthorized_access',
         actor: 'unknown',
         action: 'unknown_device_webhook',
-        description: 'UNTRUSTED device triggered webhook — possible intrusion',
+        description: 'UNTRUSTED device triggered webhook, possible intrusion',
         deviceId,
         sourceIp: req.ip || req.connection?.remoteAddress,
         service: 'whatsapp',
@@ -471,7 +471,7 @@ async function logDeployment() {
     category: 'deployment',
     actor: 'system',
     action: 'server_startup',
-    description: 'Render deployment started — server initializing',
+    description: 'Render deployment started, server initializing',
     sourceIp: null,
     service: 'render',
     details: {

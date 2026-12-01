@@ -79,7 +79,7 @@ async function checkTrialExpiries() {
         pause_reason: 'trial_expired'
       }).eq('id', clinic.id);
       
-      await alertAdmin(`🔴 *TRIAL EXPIRED — CLINIC PAUSED*\n\n*${clinic.name}* (${clinic.slug})\nContact: ${clinic.contact_name || 'N/A'}\n\n_Clinic has been automatically paused. Reactivate after payment is collected._`);
+      await alertAdmin(`🔴 *TRIAL EXPIRED, CLINIC PAUSED*\n\n*${clinic.name}* (${clinic.slug})\nContact: ${clinic.contact_name || 'N/A'}\n\n_Clinic has been automatically paused. Reactivate after payment is collected._`);
     }
   }
   

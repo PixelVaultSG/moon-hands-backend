@@ -83,7 +83,7 @@ async function runWeeklyOptimizationLoop() {
     // the DB filter — a premium clinic flagged past_due is skipped here.
     const entitled = (clinics || []).filter(isPremium);
     if (entitled.length === 0) {
-      console.log('[WEEKLY_LOOP] No Premium clinics found — skipping');
+      console.log('[WEEKLY_LOOP] No Premium clinics found, skipping');
       return;
     }
     if (entitled.length < clinics.length) {
@@ -143,7 +143,7 @@ async function analyzeClinic(clinic) {
   
   if (convError) throw new Error(`DB fetch failed: ${convError.message}`);
   if (!conversations || conversations.length < CONFIG.MIN_CONVERSATIONS) {
-    console.log(`[WEEKLY_LOOP] ${clinic.slug}: Only ${conversations?.length || 0} conversations — skipping (min: ${CONFIG.MIN_CONVERSATIONS})`);
+    console.log(`[WEEKLY_LOOP] ${clinic.slug}: Only ${conversations?.length || 0} conversations, skipping (min: ${CONFIG.MIN_CONVERSATIONS})`);
     return null;
   }
   
@@ -277,7 +277,7 @@ async function callGPTAnalysis(promptBody) {
   
   if (!response.ok) {
     const error = await response.text();
-    throw new Error(`OpenAI API error: ${response.status} — ${error.substring(0, 200)}`);
+    throw new Error(`OpenAI API error: ${response.status}, ${error.substring(0, 200)}`);
   }
   
   const data = await response.json();
@@ -390,7 +390,7 @@ async function sendTelegramReport(clinic, report) {
   // so every send fell back to plain text).
   const result = await sendClinicNotification(clinic.id, lines.join('\n'), { parseMode: 'Markdown' });
   if (result.sentTo.length === 0 && !result.adminSent) {
-    console.error(`[WEEKLY_LOOP] ❌ Report for ${clinic.slug} reached NOBODY — check telegram_chat_ids`);
+    console.error(`[WEEKLY_LOOP] ❌ Report for ${clinic.slug} reached NOBODY, check telegram_chat_ids`);
   }
 }
 
@@ -420,7 +420,7 @@ function startWeeklyLoopScheduler() {
   const msUntilNext = nextSunday - sgtNow;
   const msPerWeek = 7 * 24 * 60 * 60 * 1000;
   
-  console.log(`[WEEKLY_LOOP] Scheduler started — next run: ${nextSunday.toISOString()} (in ${(msUntilNext / 3600000).toFixed(1)}h)`);
+  console.log(`[WEEKLY_LOOP] Scheduler started, next run: ${nextSunday.toISOString()} (in ${(msUntilNext / 3600000).toFixed(1)}h)`);
   
   // Initial delay then weekly interval
   setTimeout(() => {

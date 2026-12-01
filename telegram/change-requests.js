@@ -70,7 +70,7 @@ async function sendAdminMessage(text, replyMarkup) {
       }),
     });
     if (!resp.ok) {
-      // MarkdownV2 parse failure — retry as plain text (buttons still attached)
+      // MarkdownV2 parse failure, retry as plain text (buttons still attached)
       console.warn('[CHANGE_REQ] MarkdownV2 send failed, retrying plain:', (await resp.text()).slice(0, 120));
       await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
         method: 'POST',
@@ -189,7 +189,7 @@ async function applyChangeRequest(id, approverId) {
         `🏥 ${clinicName}\n` +
         `Action: ${label}\n` +
         `${describePayload(req.action, p).replace(/\\(.)/g, '$1')}\n\n` +
-        `The change is now *live* — your bot uses it from the next patient message.`
+        `The change is now *live*, your bot uses it from the next patient message.`
       );
     } else {
       await sendClinicNotification(req.client_id,

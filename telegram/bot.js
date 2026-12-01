@@ -504,12 +504,12 @@ bot.action(/^act:(\w+):(.+)$/, safeHandler('act', async (ctx) => {
     case 'resume': return commands.handleResume(ctx, slug);
     case 'addservice':
       return ctx.reply(
-        `➕ Add Service to *${slug}*\n\nType:\n/addservice ${slug} "Service Name" $price durationMin\n\nExamples:\n/addservice ${slug} "HIFU Treatment" $350 60\n/addservice ${slug} "Consultation" "$50-$100" 60\n\n💡 Price can be a fixed amount ($350) or a range ("$50-$100") — quote the range.`,
+        `➕ Add Service to *${slug}*\n\nType:\n/addservice ${slug} "Service Name" $price durationMin\n\nExamples:\n/addservice ${slug} "HIFU Treatment" $350 60\n/addservice ${slug} "Consultation" "$50-$100" 60\n\n💡 Price can be a fixed amount ($350) or a range ("$50-$100"), quote the range.`,
         Markup.inlineKeyboard([[Markup.button.callback(`🔙 Back to ${slug}`, `clinicdash:${slug}`)]])
       );
     case 'updateprice':
       return ctx.reply(
-        `💰 Update Price for *${slug}*\n\nType:\n/updateprice ${slug} "Service Name" $newPrice\n\nExamples:\n/updateprice ${slug} "HIFU Treatment" $299\n/updateprice ${slug} "Consultation" "$50-$100"\n\n💡 Ranges are supported — quote them: "$50-$100".`,
+        `💰 Update Price for *${slug}*\n\nType:\n/updateprice ${slug} "Service Name" $newPrice\n\nExamples:\n/updateprice ${slug} "HIFU Treatment" $299\n/updateprice ${slug} "Consultation" "$50-$100"\n\n💡 Ranges are supported, quote them: "$50-$100".`,
         Markup.inlineKeyboard([[Markup.button.callback(`🔙 Back to ${slug}`, `clinicdash:${slug}`)]])
       );
     case 'updatehours':
@@ -589,15 +589,15 @@ bot.action(/^approve_(.+)$/, safeHandler('approve_btn', async (ctx) => {
   if (result.success) {
     // Markup removal may fail on redelivery (already edited) — never throw.
     await ctx.editMessageReplyMarkup({ inline_keyboard: [] }).catch(() => {});
-    const notifyLine = result.patientNotified ? '✓ Patient notified' : '⚠️ Patient NOT notified — send confirmation manually';
+    const notifyLine = result.patientNotified ? '✓ Patient notified' : '⚠️ Patient NOT notified, send confirmation manually';
     // v2.4.0: NEVER stay silent on calendar-sync failure — the old ''
     // meant Ash approved a booking that never reached Google Calendar and
     // nobody knew (prod bug, Nov 7).
     const calLine = result.calendarSynced
       ? '\n✓ Google Calendar synced'
-      : '\n⚠️ Google Calendar NOT synced — add the event to the clinic calendar manually';
+      : '\n⚠️ Google Calendar NOT synced, add the event to the clinic calendar manually';
     const overlapLines = (result.overlaps && result.overlaps.length > 0)
-      ? '\n\n⚠️ OVERLAP WARNING — this slot now overlaps:\n' + result.overlaps.map(o => `• ${o.time} — ${o.name} (${o.status})`).join('\n') + '\nSuggest an alternative time for this booking.'
+      ? '\n\n⚠️ OVERLAP WARNING, this slot now overlaps:\n' + result.overlaps.map(o => `• ${o.time}, ${o.name} (${o.status})`).join('\n') + '\nSuggest an alternative time for this booking.'
       : '';
     await ctx.reply(`✅ Booking approved for ${result.patientName}\n📅 ${result.displayDate || result.date} at ${result.displayTime || result.time}\n🩺 ${result.treatment}\n${notifyLine}${calLine}${overlapLines}`);
   } else if (result.alreadyProcessed) {
@@ -621,7 +621,7 @@ bot.action(/^reject_(.+)$/, safeHandler('reject_btn', async (ctx) => {
 
   if (result.success) {
     await ctx.editMessageReplyMarkup({ inline_keyboard: [] }).catch(() => {});
-    const notifyLine = result.patientNotified ? '✓ Patient notified' : '⚠️ Patient NOT notified — inform them manually';
+    const notifyLine = result.patientNotified ? '✓ Patient notified' : '⚠️ Patient NOT notified, inform them manually';
     await ctx.reply(`❌ Booking rejected for ${result.patientName}\n📅 ${result.displayDate || result.date} at ${result.displayTime || result.time}\n🩺 ${result.treatment}\n${notifyLine}`);
   } else if (result.alreadyProcessed) {
     await ctx.editMessageReplyMarkup({ inline_keyboard: [] }).catch(() => {});
@@ -655,12 +655,12 @@ bot.action(/^cancelgo_(.+)$/, safeHandler('cancelgo_btn', async (ctx) => {
   const result = await handleCancelById(apptId, ctx.chat.id);
   if (result.success) {
     await ctx.editMessageReplyMarkup({ inline_keyboard: [] }).catch(() => {});
-    const notifyLine = result.patientNotified ? '✓ Patient notified on WhatsApp' : '⚠️ Patient NOT notified — inform them manually';
+    const notifyLine = result.patientNotified ? '✓ Patient notified on WhatsApp' : '⚠️ Patient NOT notified, inform them manually';
     // v2.4.0: a failed calendar delete leaves a STALE event on the clinic
     // calendar — say so, or the slot looks blocked forever.
     const calLine = result.calendarDeleted
       ? '\n✓ Google Calendar event removed'
-      : '\n⚠️ Google Calendar event NOT removed — delete it from the clinic calendar manually';
+      : '\n⚠️ Google Calendar event NOT removed, delete it from the clinic calendar manually';
     await ctx.reply(`🗑 Booking cancelled for ${result.patientName}\n📅 ${result.date} at ${result.time}\n🩺 ${result.treatment}\n${notifyLine}${calLine}`);
   } else {
     await ctx.reply(`❌ Failed to cancel booking: ${result.error}`);
@@ -693,7 +693,7 @@ bot.action(/^onboarding_approve:([0-9a-fA-F-]{4,36})$/, safeHandler('onboarding_
     await ctx.answerCbQuery('✅ Approved');
     await ctx.editMessageReplyMarkup({ inline_keyboard: [] });
   } else {
-    await ctx.answerCbQuery('⚠️ Approval did not complete — see message above').catch(() => {});
+    await ctx.answerCbQuery('⚠️ Approval did not complete, see message above').catch(() => {});
   }
 }));
 
@@ -710,7 +710,7 @@ bot.action(/^onboarding_reject:([0-9a-fA-F-]{4,36})$/, safeHandler('onboarding_r
     await ctx.answerCbQuery('❌ Rejected');
     await ctx.editMessageReplyMarkup({ inline_keyboard: [] });
   } else {
-    await ctx.answerCbQuery('⚠️ Reject did not complete — see message above').catch(() => {});
+    await ctx.answerCbQuery('⚠️ Reject did not complete, see message above').catch(() => {});
   }
 }));
 
@@ -725,7 +725,7 @@ bot.action(/^cbdone:([0-9a-f]{8})$/, safeHandler('cbdone_btn', async (ctx) => {
   await ctx.answerCbQuery(result.ok ? '✅ Marked complete' : 'Could not complete');
   if (result.ok) {
     const original = ctx.callbackQuery.message?.text || '';
-    await ctx.editMessageText(`${original}\n\n✅ COMPLETED — ${ctx.from.first_name || 'staff'}`).catch(() => {});
+    await ctx.editMessageText(`${original}\n\n✅ COMPLETED, ${ctx.from.first_name || 'staff'}`).catch(() => {});
   } else {
     await ctx.reply(result.message, { parse_mode: 'Markdown' });
   }
@@ -737,7 +737,7 @@ bot.action(/^cbcancel:([0-9a-f]{8})$/, safeHandler('cbcancel_btn', async (ctx) =
   await ctx.answerCbQuery(result.ok ? '🚫 Cancelled' : 'Could not cancel');
   if (result.ok) {
     const original = ctx.callbackQuery.message?.text || '';
-    await ctx.editMessageText(`${original}\n\n🚫 CANCELLED — ${ctx.from.first_name || 'staff'}`).catch(() => {});
+    await ctx.editMessageText(`${original}\n\n🚫 CANCELLED, ${ctx.from.first_name || 'staff'}`).catch(() => {});
   } else {
     await ctx.reply(result.message, { parse_mode: 'Markdown' });
   }
@@ -758,7 +758,7 @@ bot.action(/^staffctx:([a-z0-9-]+)$/, safeHandler('staffctx_btn', async (ctx) =>
   }
   adminStaffCtx.set(String(ctx.chat.id), clinic);
   await ctx.answerCbQuery(`Acting as ${clinic.name}`);
-  await ctx.editMessageText(`👑 Admin mode — acting as *${clinic.name}*.\nTap the menu button again. Use /clinicfor to switch.`, { parse_mode: 'Markdown' }).catch(() => {});
+  await ctx.editMessageText(`👑 Admin mode, acting as *${clinic.name}*.\nTap the menu button again. Use /clinicfor to switch.`, { parse_mode: 'Markdown' }).catch(() => {});
 }));
 
 // ─── ONE-TAP STAFF LINKING ───────────────────────────────────────
@@ -813,11 +813,11 @@ bot.help(safeHandler('/help', async (ctx) => {
   await ctx.reply(
     '📖 *Clinic Staff Commands*\n\n' +
     '*Daily ops:*\n' +
-    '`/patientpause <phone>` — Pause bot for a patient\n' +
-    '`/patientresume <phone>` — Resume bot\n' +
-    '`/patientstatus` — List paused conversations\n' +
-    '`/callbacks` — Pending doctor callbacks\n' +
-    '`/callbackdone <id>` — Mark callback complete\n\n' +
+    '`/patientpause <phone>`, Pause bot for a patient\n' +
+    '`/patientresume <phone>`, Resume bot\n' +
+    '`/patientstatus`, List paused conversations\n' +
+    '`/callbacks`, Pending doctor callbacks\n' +
+    '`/callbackdone <id>`, Mark callback complete\n\n' +
     '*Request changes (Moon Hands approves before going live):*\n' +
     '`/req_addservice "Name" $price durationMin`\n' +
     '`/req_updateprice "Name" $newPrice`\n' +
@@ -873,10 +873,10 @@ bot.command('calcheck', adminCmd('/calcheck', async (ctx) => {
   const report = await calendarSelfCheck(clinics || []);
   const lines = ['🗓 CALENDAR SELF-CHECK', ''];
   for (const c of report.clinics) {
-    lines.push(`${c.ok ? '✅' : '❌'} ${c.name} — ${c.detail}`);
+    lines.push(`${c.ok ? '✅' : '❌'} ${c.name}, ${c.detail}`);
   }
   lines.push('');
-  lines.push(`${report.holiday.ok ? '✅' : '❌'} SG public holidays — ${report.holiday.detail}`);
+  lines.push(`${report.holiday.ok ? '✅' : '❌'} SG public holidays, ${report.holiday.detail}`);
   lines.push('');
   lines.push('If a clinic fails: share that Google Calendar with moon-hands-calendar@moon-hands.iam.gserviceaccount.com ("Make changes to events"), then rerun /calcheck.');
   await ctx.reply(lines.join('\n'));
@@ -901,7 +901,7 @@ bot.command('requests', adminCmd('/requests', async (ctx) => {
   }
   const lines = [`🔔 *PENDING CHANGE REQUESTS (${pending.length})*`, ''];
   pending.forEach((r, i) => {
-    lines.push(`${i + 1}. *${r.clients?.name || 'Unknown'}* — ${ACTION_LABELS[r.action] || r.action}`);
+    lines.push(`${i + 1}. *${r.clients?.name || 'Unknown'}*, ${ACTION_LABELS[r.action] || r.action}`);
     lines.push(`   ID: \`${r.id.slice(0, 8)}\` · ${new Date(r.created_at).toLocaleString('en-SG')}`);
   });
   lines.push('', 'Approve/reject from the original request message buttons.');
@@ -944,7 +944,7 @@ async function resolveStaffClinic(ctx) {
       return clinics[0];
     }
     const keyboard = clinics.map(c => [{ text: c.name, callback_data: `staffctx:${c.slug}` }]);
-    await ctx.reply('👑 Admin mode — which clinic are you acting for?\n\n(This is remembered until restart; use /clinicfor to switch.)', {
+    await ctx.reply('👑 Admin mode, which clinic are you acting for?\n\n(This is remembered until restart; use /clinicfor to switch.)', {
       reply_markup: { inline_keyboard: keyboard }
     });
     return null;
@@ -982,7 +982,7 @@ bot.command('req_addservice', safeHandler('/req_addservice', async (ctx) => {
   const { normalizePrice } = require('../utils/price');
   const raw = ctx.message.text.replace('/req_addservice', '').trim();
   // Price may be fixed ($350) or a quoted range ("$50-$100")
-  const match = raw.match(/[“"]([^”"]+)[”"]\s+[“"']?\$?(\d+(?:\s*[-–—]\s*\$?\d+)?)[”"']?\s+(\d+)/);
+  const match = raw.match(/[“"]([^”"]+)[”"]\s+[“"']?\$?(\d+(?:\s*[-–, ]\s*\$?\d+)?)[”"']?\s+(\d+)/);
   if (!match) {
     return ctx.reply('⚠️ Format: `/req_addservice "Service Name" $price durationMin`\nExamples:\n`/req_addservice "HIFU Treatment" $350 60`\n`/req_addservice "Consultation" "$50-$100" 60`', { parse_mode: 'Markdown' });
   }
@@ -997,7 +997,7 @@ bot.command('req_addservice', safeHandler('/req_addservice', async (ctx) => {
 bot.command('req_updateprice', safeHandler('/req_updateprice', async (ctx) => {
   const { normalizePrice } = require('../utils/price');
   const raw = ctx.message.text.replace('/req_updateprice', '').trim();
-  const match = raw.match(/[“"]([^”"]+)[”"]\s+[“"']?\$?(\d+(?:\s*[-–—]\s*\$?\d+)?)[”"']?/);
+  const match = raw.match(/[“"]([^”"]+)[”"]\s+[“"']?\$?(\d+(?:\s*[-–, ]\s*\$?\d+)?)[”"']?/);
   if (!match) {
     return ctx.reply('⚠️ Format: `/req_updateprice "Service Name" $newPrice`\nExamples:\n`/req_updateprice "HIFU Treatment" $299`\n`/req_updateprice "Consultation" "$50-$100"`', { parse_mode: 'Markdown' });
   }
@@ -1046,9 +1046,9 @@ bot.command('req_booking', safeHandler('/req_booking', async (ctx) => {
     return ctx.reply(
       '⚠️ Format: `/req_booking <setting> <value>`\n\n' +
       'Settings:\n' +
-      '• `same_day` — on/off (allow same-day bookings)\n' +
-      '• `min_notice` — hours of notice needed (0-48)\n' +
-      '• `max_advance` — how far ahead patients can book, in days (1-90)\n\n' +
+      '• `same_day`, on/off (allow same-day bookings)\n' +
+      '• `min_notice`, hours of notice needed (0-48)\n' +
+      '• `max_advance`, how far ahead patients can book, in days (1-90)\n\n' +
       'Example: `/req_booking same_day off`',
       { parse_mode: 'Markdown' }
     );
@@ -1433,7 +1433,7 @@ bot.hears('📝 Request Changes', safeHandler('📝 Request Changes', async (ctx
   };
 
   await ctx.reply(
-    `📝 *Request Changes — ${clinic.name}*\n\n` +
+    `📝 *Request Changes, ${clinic.name}*\n\n` +
     'Changes are reviewed and approved by Moon Hands before going live. ' +
     'Send your request with one of these commands:\n\n' +
     `*Add a ${ex.item}:*\n` +
@@ -1516,7 +1516,7 @@ bot.hears('📋 My Bookings', safeHandler('📋 My Bookings', async (ctx) => {
   for (const b of bookings) {
     const clinicTag = clinicIds.length === 0 ? ` · ${esc1(b.clients?.name || '?')}` : '';
     lines.push(
-      `${statusEmoji[b.status] || '❓'} *${b.appointment_date}* ${String(b.appointment_time).slice(0, 5)} — ${esc1(b.customer_name || '?')} — ${esc1(b.service || 'General')}${clinicTag}`
+      `${statusEmoji[b.status] || '❓'} *${b.appointment_date}* ${String(b.appointment_time).slice(0, 5)}, ${esc1(b.customer_name || '?')}, ${esc1(b.service || 'General')}${clinicTag}`
     );
   }
   lines.push('');
@@ -1544,8 +1544,8 @@ bot.hears('📋 My Bookings', safeHandler('📋 My Bookings', async (ctx) => {
       { text: `🗑 Cancel ${String(b.appointment_date).slice(5)} ${String(b.appointment_time).slice(0, 5)} ${String(b.customer_name || '').slice(0, 12)}`, callback_data: `cancelreq_${b.id}` }
     ]));
   const opts = { parse_mode: 'Markdown' };
-  if (pendingRows.length > 0) lines.push('', '⏳ *Pending — approve, reject, or offer another time:*');
-  if (confirmedRows.length > 0) lines.push('', '🗑 *Confirmed — tap to cancel:*');
+  if (pendingRows.length > 0) lines.push('', '⏳ *Pending, approve, reject, or offer another time:*');
+  if (confirmedRows.length > 0) lines.push('', '🗑 *Confirmed, tap to cancel:*');
   const allRows = [...pendingRows, ...confirmedRows];
   if (allRows.length > 0) {
     opts.reply_markup = { inline_keyboard: allRows };
@@ -1558,10 +1558,10 @@ bot.hears('❓ Help', safeHandler('❓ Help', async (ctx) => {
     '📖 *Moon Hands Help*\n\n' +
     '💡 Quick tip: tap /menu anytime for quick button shortcuts.\n\n' +
     '*Staff Controls:*\n' +
-    '`/patientpause <phone>` — Pause bot for patient\n' +
-    '`/patientresume <phone>` — Resume bot for patient\n' +
-    '`/patientstatus` — List paused conversations\n' +
-    '`/takeover <phone>` — Take over conversation\n\n' +
+    '`/patientpause <phone>`, Pause bot for patient\n' +
+    '`/patientresume <phone>`, Resume bot for patient\n' +
+    '`/patientstatus`, List paused conversations\n' +
+    '`/takeover <phone>`, Take over conversation\n\n' +
     '*What these do:*\n' +
     'When you need to reply to a patient manually (e.g., complaint, complex question), pause the bot first so the patient doesn\'t get two conflicting replies.\n\n' +
     '*Requesting Changes:*\n' +
@@ -1605,10 +1605,10 @@ bot.action(/^appt_yes:([0-9a-f-]{36})$/i, safeHandler('appt_yes', async (ctx) =>
     await settleAfterTap(ctx, { id: apptId, ...result.appointment });
     await ctx.reply(`✅ ${result.appointment?.customer_name || 'Patient'} marked as *showed up*.\n\n_Updated in weekly optimization data._`, { parse_mode: 'Markdown' });
   } else if (result.alreadyMarked) {
-    await ctx.answerCbQuery(`Already marked as ${result.status === 'completed' ? 'showed up' : result.status} — tap ↩️ Change attendance to correct`, { show_alert: true });
+    await ctx.answerCbQuery(`Already marked as ${result.status === 'completed' ? 'showed up' : result.status}, tap ↩️ Change attendance to correct`, { show_alert: true });
     await settleAfterTap(ctx, { id: apptId, ...result.appointment });
   } else if (result.error === 'cancelled') {
-    await ctx.answerCbQuery('This appointment was cancelled — no attendance needed', { show_alert: true });
+    await ctx.answerCbQuery('This appointment was cancelled, no attendance needed', { show_alert: true });
   } else {
     await ctx.answerCbQuery('Error marking attendance');
   }
@@ -1626,10 +1626,10 @@ bot.action(/^appt_no:([0-9a-f-]{36})$/i, safeHandler('appt_no', async (ctx) => {
     await settleAfterTap(ctx, { id: apptId, ...result.appointment });
     await ctx.reply(`❌ ${result.appointment?.customer_name || 'Patient'} marked as *no-show*.\n\n_This will be analyzed in the weekly optimization loop._`, { parse_mode: 'Markdown' });
   } else if (result.alreadyMarked) {
-    await ctx.answerCbQuery(`Already marked as ${result.status === 'completed' ? 'showed up' : result.status} — tap ↩️ Change attendance to correct`, { show_alert: true });
+    await ctx.answerCbQuery(`Already marked as ${result.status === 'completed' ? 'showed up' : result.status}, tap ↩️ Change attendance to correct`, { show_alert: true });
     await settleAfterTap(ctx, { id: apptId, ...result.appointment });
   } else if (result.error === 'cancelled') {
-    await ctx.answerCbQuery('This appointment was cancelled — no attendance needed', { show_alert: true });
+    await ctx.answerCbQuery('This appointment was cancelled, no attendance needed', { show_alert: true });
   } else {
     await ctx.answerCbQuery('Error marking attendance');
   }
@@ -1647,11 +1647,11 @@ bot.action(/^appt_flip:([0-9a-f-]{36})$/i, safeHandler('appt_flip', async (ctx) 
 
   const state = await getAttendanceState(apptId);
   if (!state || !state.attendance_marked_at) {
-    await ctx.answerCbQuery('Nothing to correct — attendance not marked yet', { show_alert: true });
+    await ctx.answerCbQuery('Nothing to correct, attendance not marked yet', { show_alert: true });
     return;
   }
   if (state.appointment_date !== getTodaySG()) {
-    await ctx.answerCbQuery('Past-day attendance is locked — contact Pixel Vault support to correct', { show_alert: true });
+    await ctx.answerCbQuery('Past-day attendance is locked, contact Pixel Vault support to correct', { show_alert: true });
     return;
   }
   const opposite = state.status === 'completed' ? 'no-show' : 'showed up';
@@ -1677,7 +1677,7 @@ bot.action(/^appt_flipgo:([0-9a-f-]{36})$/i, safeHandler('appt_flipgo', async (c
   } else if (result.error === 'past_day') {
     await ctx.answerCbQuery('Past-day attendance is locked', { show_alert: true });
   } else if (result.error === 'not_marked') {
-    await ctx.answerCbQuery('Nothing to correct — attendance not marked yet', { show_alert: true });
+    await ctx.answerCbQuery('Nothing to correct, attendance not marked yet', { show_alert: true });
   } else {
     await ctx.answerCbQuery('Error correcting attendance');
   }
@@ -1861,7 +1861,7 @@ bot.catch((err, ctx) => {
 // taps/commands. Replay safety: onboarding resolveSubmission only matches
 // status='pending' (replayed taps degrade to "not found"), and confirm_alt_
 // has the v2.4.6 acceptance-marker guard.
-const BOT_VERSION = '2.5.32';
+const BOT_VERSION = '2.5.33';
 const RETRY_DELAY_MS = 3000;
 const RETRY_DELAY_CAP_MS = 30000;
 const STABLE_MS = 5 * 60 * 1000;
@@ -1894,7 +1894,7 @@ async function startBot(attempt = 1) {
       setPollingState('polling');
       alertAdmin(wasRelaunch
         ? `✅ Moon Hands bot v${BOT_VERSION}: polling re-established after interruption.`
-        : `🤖 Moon Hands bot v${BOT_VERSION} up — polling established.`).catch(() => {});
+        : `🤖 Moon Hands bot v${BOT_VERSION} up, polling established.`).catch(() => {});
     }
   }, 60000).unref();
 
@@ -1919,9 +1919,9 @@ async function startBot(attempt = 1) {
 
     if (is409 || isNetwork) {
       const waitMs = Math.min(RETRY_DELAY_MS * effectiveAttempt, RETRY_DELAY_CAP_MS);
-      console.warn(`[TELEGRAM] ${is409 ? '409 Conflict (another poller alive — normal during deploys)' : 'Network error'} — survived ${Math.round(survivedMs / 1000)}s, attempt ${effectiveAttempt}, retrying in ${waitMs}ms`);
+      console.warn(`[TELEGRAM] ${is409 ? '409 Conflict (another poller alive, normal during deploys)' : 'Network error'}, survived ${Math.round(survivedMs / 1000)}s, attempt ${effectiveAttempt}, retrying in ${waitMs}ms`);
       if (effectiveAttempt === 1) {
-        await alertAdmin(`⚠️ Moon Hands bot v${BOT_VERSION}: polling interrupted (${is409 ? '409 conflict' : 'network error'}). Auto-retrying — no action needed unless this repeats.`);
+        await alertAdmin(`⚠️ Moon Hands bot v${BOT_VERSION}: polling interrupted (${is409 ? '409 conflict' : 'network error'}). Auto-retrying, no action needed unless this repeats.`);
       }
       await new Promise(r => setTimeout(r, waitMs));
       return startBot(effectiveAttempt + 1);
@@ -1930,7 +1930,7 @@ async function startBot(attempt = 1) {
     // 401 = Telegram rejected the token; anything else = unknown failure
     // class. Neither is fixable by retrying in-process. Fail LOUD: alert,
     // then exit so Render restarts the whole service.
-    console.error(`[TELEGRAM] Non-retryable polling failure: ${is401 ? '401 Unauthorized — check TELEGRAM_BOT_TOKEN' : err.message}`);
+    console.error(`[TELEGRAM] Non-retryable polling failure: ${is401 ? '401 Unauthorized, check TELEGRAM_BOT_TOKEN' : err.message}`);
     setPollingState('dead');
     await alertAdmin(`🚨 Moon Hands bot v${BOT_VERSION} DIED: ${is401 ? 'Telegram rejected the bot token (401)' : err.message}. Service exiting so Render restarts it.`);
     process.exit(1);

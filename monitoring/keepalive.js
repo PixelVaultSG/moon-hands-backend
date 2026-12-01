@@ -1,5 +1,5 @@
 /**
- * Moon Hands — 24/7 Keepalive & Uptime Monitor
+ * Moon Hands, 24/7 Keepalive & Uptime Monitor
  * 
  * Problem: Even on Render Starter, the Node.js process can crash,
  * the webhook module can fail to load, or external services (360dialog,
@@ -27,7 +27,7 @@ const MAX_FAILURES_BEFORE_ALERT = 2;
 function startKeepalive(renderUrl) {
   const url = renderUrl || process.env.RENDER_EXTERNAL_URL || `https://${process.env.RENDER_EXTERNAL_HOSTNAME}`;
   if (!url) {
-    console.warn('[KEEPALIVE] RENDER_EXTERNAL_URL not set — self-ping disabled. Set it in Render env vars.');
+    console.warn('[KEEPALIVE] RENDER_EXTERNAL_URL not set, self-ping disabled. Set it in Render env vars.');
   } else {
     console.log(`[KEEPALIVE] Starting self-ping to ${url}/health every ${KEEPALIVE_INTERVAL_MS/60000} min`);
     keepaliveTimer = setInterval(() => selfPing(url), KEEPALIVE_INTERVAL_MS);
@@ -42,7 +42,7 @@ function startKeepalive(renderUrl) {
 }
 
 /**
- * Layer 1: Self-ping — keeps the Node.js event loop active
+ * Layer 1: Self-ping, keeps the Node.js event loop active
  * and detects if the process has become unresponsive.
  */
 async function selfPing(url) {
@@ -62,18 +62,18 @@ async function selfPing(url) {
       if (isHealthy) {
         consecutiveFailures = 0;
         const whStatus = data.checks?.webhook ? 'active' : 'flag-not-set';
-        console.log(`[KEEPALIVE] Self-ping OK (${latency}ms) — webhook: ${whStatus}, uptime: ${Math.floor(data.uptime/60)}min`);
+        console.log(`[KEEPALIVE] Self-ping OK (${latency}ms), webhook: ${whStatus}, uptime: ${Math.floor(data.uptime/60)}min`);
       } else {
         consecutiveFailures++;
         const err = data.checks?.webhook_error?.message || 'unknown error';
-        console.error(`[KEEPALIVE] Self-ping WARNING — status: ${data.status}, error: ${err} (${latency}ms)`);
+        console.error(`[KEEPALIVE] Self-ping WARNING, status: ${data.status}, error: ${err} (${latency}ms)`);
         if (consecutiveFailures >= MAX_FAILURES_BEFORE_ALERT) {
           alertAdmin(`⚠️ Server status: ${data.status}\n\nUptime: ${Math.floor(data.uptime/60)}min\n\nUse /health to check.`);
         }
       }
     } else {
       consecutiveFailures++;
-      console.error(`[KEEPALIVE] Self-ping FAILED — HTTP ${res.status} (${latency}ms)`);
+      console.error(`[KEEPALIVE] Self-ping FAILED, HTTP ${res.status} (${latency}ms)`);
       if (consecutiveFailures >= MAX_FAILURES_BEFORE_ALERT) {
         alertAdmin(`🚨 Health endpoint returning HTTP ${res.status}\n\nServer may be in a bad state. Check Render logs immediately.`);
       }
@@ -88,7 +88,7 @@ async function selfPing(url) {
 }
 
 /**
- * Layer 2: Webhook verification — checks that 360dialog can reach us.
+ * Layer 2: Webhook verification, checks that 360dialog can reach us.
  * We verify by checking recent message processing in the trace log.
  */
 let lastVerifiedWebhook = null;
@@ -111,13 +111,13 @@ async function verifyWebhook() {
     });
     
     // 401 on /debug is expected if API key is set but we forgot to include it,
-    // or if API key mismatch. Log to console only — don't spam Telegram.
+    // or if API key mismatch. Log to console only, don't spam Telegram.
     if (res.status === 401) {
-      console.log(`[KEEPALIVE] /debug returned 401 (expected — auth protected). Checking /health instead...`);
+      console.log(`[KEEPALIVE] /debug returned 401 (expected, auth protected). Checking /health instead...`);
       // Fallback: check /health which is public
       const healthRes = await fetch(`${url}/health`, { signal: AbortSignal.timeout(15000) });
       if (healthRes.ok) {
-        console.log(`[KEEPALIVE] Webhook verify: /health OK — webhook is operational`);
+        console.log(`[KEEPALIVE] Webhook verify: /health OK, webhook is operational`);
       } else {
         console.error(`[KEEPALIVE] Webhook verify: /health returned HTTP ${healthRes.status}`);
         alertAdmin(`⚠️ Health endpoint returning HTTP ${healthRes.status}\nWebhook may not be processing messages.`);
@@ -140,13 +140,13 @@ async function verifyWebhook() {
       const err = data.checks?.webhook_error?.message || 'unknown error';
       console.error(`[KEEPALIVE] Webhook DOWN for ${Math.floor(uptime)}s: ${err}`);
       alertAdmin(
-        `🚨 Webhook DOWN — messages are being LOST\n\n` +
+        `🚨 Webhook DOWN, messages are being LOST\n\n` +
         `Error: ${err.slice(0, 200)}\n` +
         `Uptime: ${Math.floor(uptime/60)}min\n\n` +
         `ACTION: Check Render logs → Manual Deploy → Deploy Latest Commit`
       );
     } else if (webhookOk) {
-      console.log(`[KEEPALIVE] Webhook verify OK — uptime: ${Math.floor(uptime/60)}min`);
+      console.log(`[KEEPALIVE] Webhook verify OK, uptime: ${Math.floor(uptime/60)}min`);
     }
   } catch (err) {
     console.error(`[KEEPALIVE] Webhook verify error: ${err.message}`);

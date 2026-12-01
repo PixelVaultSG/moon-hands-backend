@@ -93,7 +93,7 @@ Respond with ONLY the category number and name. Example: "3. MEDICAL_ADVICE_REQU
     };
   } catch (err) {
     // Classifier failed — fail conservative via heuristic, never blind-pass.
-    console.error(`[MADS] LLM classifier failed (${err.message}) — using heuristic fallback`);
+    console.error(`[MADS] LLM classifier failed (${err.message}), using heuristic fallback`);
     const suspected = heuristicSuspectsMedical(message);
     return {
       isMedicalAdvice: suspected,

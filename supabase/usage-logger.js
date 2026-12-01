@@ -4,7 +4,7 @@
  * This is the SINGLE SOURCE OF TRUTH for all reporting.
  * 
  * Call these functions from your webhook handler and AI engine.
- * They are fire-and-forget (async, no await) — they don't block replies.
+ * They are fire-and-forget (async, no await), they don't block replies.
  */
 
 const { createClient } = require('@supabase/supabase-js');
@@ -12,7 +12,7 @@ const { createClient } = require('@supabase/supabase-js');
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-// Lazy init — only connect when first log call happens
+// Lazy init, only connect when first log call happens
 let supabase = null;
 function getSupabase() {
   if (!supabase) {
@@ -42,11 +42,11 @@ function calculateCost(model, promptTokens, completionTokens) {
 
 /**
  * Call when a WhatsApp message arrives at the webhook.
- * Fire-and-forget — don't await this.
+ * Fire-and-forget, don't await this.
  * 
- * @param {string} clientId — clinic slug or ID
- * @param {string} patientPhone — sender's WhatsApp number
- * @param {string} content — message text (first 100 chars stored)
+ * @param {string} clientId, clinic slug or ID
+ * @param {string} patientPhone, sender's WhatsApp number
+ * @param {string} content, message text (first 100 chars stored)
  */
 async function logInboundMessage(clientId, patientPhone, content) {
   const db = getSupabase();
@@ -75,8 +75,8 @@ async function logInboundMessage(clientId, patientPhone, content) {
  * 
  * @param {string} clientId 
  * @param {string} patientPhone 
- * @param {string} content — reply text (first 100 chars)
- * @param {string} source — 'ai' | 'hardcoded' | 'error' | 'rate_limited'
+ * @param {string} content, reply text (first 100 chars)
+ * @param {string} source, 'ai' | 'hardcoded' | 'error' | 'rate_limited'
  */
 async function logOutboundReply(clientId, patientPhone, content, source) {
   const db = getSupabase();
@@ -105,9 +105,9 @@ async function logOutboundReply(clientId, patientPhone, content, source) {
  * 
  * @param {string} clientId 
  * @param {string} patientPhone 
- * @param {string} model — 'gpt-4o-mini' | 'gpt-4o'
- * @param {object} usage — OpenAI response.usage { prompt_tokens, completion_tokens, total_tokens }
- * @param {number} responseTimeMs — how long the API call took
+ * @param {string} model, 'gpt-4o-mini' | 'gpt-4o'
+ * @param {object} usage, OpenAI response.usage { prompt_tokens, completion_tokens, total_tokens }
+ * @param {number} responseTimeMs, how long the API call took
  */
 async function logAIUsage(clientId, patientPhone, model, usage, responseTimeMs) {
   const db = getSupabase();
@@ -148,10 +148,10 @@ async function logAIUsage(clientId, patientPhone, model, usage, responseTimeMs) 
  * 
  * @param {string} clientId 
  * @param {string} patientPhone 
- * @param {string} limitType — 'repeat' | 'flood' | 'budget'
- * @param {number} triggerCount — how many times this limit fired
- * @param {string} action — 'throttled' | 'blocked' | 'alerted'
- * @param {string} responseSent — what message was sent to patient
+ * @param {string} limitType, 'repeat' | 'flood' | 'budget'
+ * @param {number} triggerCount, how many times this limit fired
+ * @param {string} action, 'throttled' | 'blocked' | 'alerted'
+ * @param {string} responseSent, what message was sent to patient
  */
 async function logRateLimitEvent(clientId, patientPhone, limitType, triggerCount, action, responseSent) {
   const db = getSupabase();
@@ -177,9 +177,9 @@ async function logRateLimitEvent(clientId, patientPhone, limitType, triggerCount
 
 /**
  * Query Supabase for ACTUAL data and generate the daily report.
- * This is the REAL report — every number comes from the database.
+ * This is the REAL report, every number comes from the database.
  * 
- * @param {string} dateStr — '2026-05-14' or null for yesterday
+ * @param {string} dateStr, '2026-05-14' or null for yesterday
  * @returns {object} Full business report with actual figures
  */
 async function generateDailyReport(dateStr) {
@@ -270,7 +270,7 @@ async function generateDailyReport(dateStr) {
     
     // Calculate revenue per client
     const clientBreakdown = Object.entries(clientStats).map(([clientId, stat]) => {
-      const dailyRevenue = 11.57; // $347/30 — in production, look up actual plan price
+      const dailyRevenue = 11.57; // $347/30, in production, look up actual plan price
       const dailyProfit = dailyRevenue - stat.openaiTotalCost;
       const avgResponseTime = stat.responseTimeCount > 0 
         ? Math.round(stat.totalResponseTime / stat.responseTimeCount) 
@@ -329,11 +329,11 @@ async function generateDailyReport(dateStr) {
 // ─── FORMAT FOR TELEGRAM ─────────────────────────────────────────
 
 function formatTelegramReport(report) {
-  if (!report) return '❌ Failed to generate report — database error';
+  if (!report) return '❌ Failed to generate report, database error';
   
   const s = report.summary;
   
-  let msg = `📊 *DAILY BUSINESS REPORT — ${report.date}*\n`;
+  let msg = `📊 *DAILY BUSINESS REPORT - ${report.date}*\n`;
   msg += `Generated: ${new Date(report.generatedAt).toLocaleTimeString('en-SG')}\n\n`;
   
   msg += `*Actual Message Volume:*\n`;
@@ -369,7 +369,7 @@ function formatTelegramReport(report) {
 // ─── HELPERS ─────────────────────────────────────────────────────
 
 function hashPhone(phone) {
-  // Simple hash — last 4 digits only for privacy in logs
+  // Simple hash, last 4 digits only for privacy in logs
   const clean = (phone || '').replace(/\D/g, '');
   return clean.length > 4 ? `...${clean.slice(-4)}` : clean;
 }
