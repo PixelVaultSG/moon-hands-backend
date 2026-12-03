@@ -454,6 +454,11 @@ async function sendWhatsAppMessage(to, text, apiKey = null) {
     });
 
     if (result.ok) {
+      // v2.5.34: register wamid so a 'failed' status callback matches this message
+      try {
+        const d = await result.json();
+        require('../server/delivery-monitor').recordOutbound(d?.messages?.[0]?.id, { phone: to, kind: 'waitlist re-engagement', text });
+      } catch (e) { /* telemetry only */ }
       console.log(`[WAITLIST] WhatsApp sent to ${maskPhone(to)}`);
       return true;
     }

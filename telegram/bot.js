@@ -1207,12 +1207,20 @@ async function callbackQueryRouter(ctx, next) {
   const chatId = ctx.callbackQuery.message.chat.id;
 
   // ── Admin-only callback areas: main menu, clinic management, change approvals ──
-  const ADMIN_CALLBACK_PREFIXES = ['menu_', 'act:', 'clinic_', 'chg_', 'clinicdash:'];
+  const ADMIN_CALLBACK_PREFIXES = ['menu_', 'act:', 'clinic_', 'chg_', 'clinicdash:', 'remed:'];
   if (ADMIN_CALLBACK_PREFIXES.some(p => data.startsWith(p))) {
     if (!isAdmin(ctx)) {
       await ctx.answerCbQuery('🔒 Moon Hands admin only').catch(() => {});
       return;
     }
+  }
+
+  // ── Delivery-failure remediation (v2.5.34): Retry / Ack on dropped WhatsApp messages ──
+  if (data.startsWith('remed:')) {
+    const parts = data.split(':');
+    const { handleRemediationCallback } = require('../server/delivery-monitor');
+    await handleRemediationCallback(ctx, parts[1], parts[2]);
+    return;
   }
 
   // ── Change request approval: Approve & Apply ──
@@ -1861,7 +1869,7 @@ bot.catch((err, ctx) => {
 // taps/commands. Replay safety: onboarding resolveSubmission only matches
 // status='pending' (replayed taps degrade to "not found"), and confirm_alt_
 // has the v2.4.6 acceptance-marker guard.
-const BOT_VERSION = '2.5.33';
+const BOT_VERSION = '2.5.34';
 const RETRY_DELAY_MS = 3000;
 const RETRY_DELAY_CAP_MS = 30000;
 const STABLE_MS = 5 * 60 * 1000;

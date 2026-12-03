@@ -223,3 +223,19 @@ A-1 ✓ v2.5.25 · A-2 ✓ v2.5.24 · A-3 ✓ v2.5.25 · A-4 ✓ v2.5.26 (migrat
 **Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new interactive prefixes. New module utils/text-polish.js has zero state and zero external calls.
 
 **Known context (not a code change):** WhatsApp's 24h customer-service window means free-form proactive sends (24h/1h reminders, 48h follow-up, waitlist offers) only reach patients who messaged within 24h. reminder_*_sent flags record API acceptance, not delivery — no status-callback handler exists. Reminder delivery strategy (templates vs alternate channel) pending Ash decision.
+
+## v2.5.34 — calendar-first reminders + delivery-failure listener + Telegram remediation (Ash directive)
+
+**Date:** 2026-12-02
+**Harness:** T100
+
+| Change | File | What |
+|---|---|---|
+| Calendar-first: patient calendar becomes the reminder backbone | server.js (/calendar-event endpoint) | ICS now carries 3 VALARMs: -P1D, -PT1H, -PT15M — mirrors the WhatsApp 24h/1h cadence. Calendar alarms have no 24h-window rule, no per-message cost, no approval regime |
+| Delivery-status callbacks processed (NEW INBOUND SURFACE) | server/webhook.js (handleWebhook, after body parse) | value.statuses[] scanned on every WhatsApp payload; only status='failed' acts, rest deliberate no-op. Status-only payloads fall through to the normal 200 via extractMessage null |
+| Outbound wamid tracking | server/delivery-monitor.js (NEW), server/webhook.js (sendWhatsAppReply success branch), jobs/reminders.js (both senders + 5 call sites), jobs/waitlist-reengagement.js (sendWhatsAppMessage) | Ring buffer (1000) maps wamid -> {phone, kind, full text, interactive payload, clientId}. kinds: bot reply, 24h reminder, 1h reminder, 48h follow-up, booking confirmation, Add-to-Calendar CTA, waitlist re-engagement |
+| Telegram remediation console | server/delivery-monitor.js, telegram/bot.js | Failure alert to admin: clinic, patient, kind, plain-English cause (Meta code map: 131047 window closed, 131026 unreachable, 130429 rate limit, 131048 spam, 132xx template), text snippet. Buttons: Open chat (wa.me URL), Retry (re-sends via sendWhatsAppReply), Ack. remed: prefix is admin-only in callbackQueryRouter |
+
+**Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). NEW inbound surface: delivery-status callbacks (value.statuses) — read-only, no patient state mutation, no reply path. NEW Telegram callback prefix: remed: (admin-gated). New module server/delivery-monitor.js: in-memory rings only, zero DB writes, zero patient-visible behavior change.
+
+**Known limits:** rings are in-memory — after a Render restart, remediation buttons expire with a plain explanation and pre-restart failures alert as "untracked". Retry of a window-closed patient is accepted by 360dialog then dropped again — the listener catches the second failure and re-alerts (closed loop, honest by construction).

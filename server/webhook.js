@@ -498,6 +498,22 @@ async function handleWebhook(req, res, channel, url) {
     if (body.entry) console.log(`[WEBHOOK:${channel}] Meta webhook format detected. entry[0].changes length: ${body.entry?.[0]?.changes?.length || 0}`);
     if (body.messages) console.log(`[WEBHOOK:${channel}] Direct messages format detected`);
 
+    // v2.5.34 (Ash): delivery-status callbacks ride this same webhook.
+    // 360dialog accepts our sends, then Meta reports sent/delivered/read/
+    // failed here. Until now 'failed' was invisible — reminder flags were set
+    // on ACCEPTANCE, so drops looked successful (silent-reminder arc).
+    // Failures now raise a Telegram alert with remediation buttons; every
+    // other status is a deliberate no-op. Runs before extractMessage because
+    // status-only payloads carry no message and must fall through to the
+    // normal 200.
+    if (channel === 'whatsapp') {
+      try {
+        await deliveryMonitor.processStatusCallbacks(body, preResolvedClientId, preResolvedClinicName);
+      } catch (e) {
+        console.error('[DELIVERY] status callback processing error:', e.message);
+      }
+    }
+
     // Layer 4: Verify webhook signature — INTERNAL ENDPOINTS ONLY
     // WhatsApp/360dialog: SKIPPED — Layer 2 per-clinic token auth is cryptographically sufficient.
     // 360dialog sends x-hub-signature-256 (Meta format: sha256=<base64_hmac>) which uses a different
@@ -1440,7 +1456,11 @@ async function sendTypingIndicator(toPhone, clinicId = null) {
 // static templates AND LLM text are covered no matter which path produced them.
 const { polishPatientText, polishInteractivePayload } = require('../utils/text-polish');
 
-async function sendWhatsAppReply(toPhone, text, replyToMessageId = null, interactivePayload = null, clinicId = null) {
+// v2.5.34 (Ash): delivery-status monitor — records every outbound wamid so a
+// later 'failed' status callback can be traced back to the exact message.
+const deliveryMonitor = require('./delivery-monitor');
+
+async function sendWhatsAppReply(toPhone, text, replyToMessageId = null, interactivePayload = null, clinicId = null, kind = 'bot reply') {
   const TRACE_ID = Math.random().toString(36).substring(2, 8);
   text = polishPatientText(text); // v2.5.33
   if (interactivePayload) interactivePayload = polishInteractivePayload(interactivePayload); // v2.5.33
@@ -1544,6 +1564,9 @@ async function sendWhatsAppReply(toPhone, text, replyToMessageId = null, interac
       if (result.ok) {
         const data = await result.json();
         const msgId = data.messages?.[0]?.id || 'unknown';
+        // v2.5.34: register wamid so a 'failed' status callback can be matched
+        // back to this exact message. Telemetry must never break a send.
+        try { deliveryMonitor.recordOutbound(msgId, { phone: toPhone, kind, text, interactive: interactivePayload, clientId: clinicId }); } catch (e) { /* telemetry only */ }
         console.log(`[360DIALOG:${TRACE_ID}] ✅ SUCCESS! messageId=${msgId}`);
         console.log(`[360DIALOG:${TRACE_ID}] ══════════════════════════════════════`);
         return { success: true, messageId: msgId };
@@ -1716,7 +1739,7 @@ async function handleTrace(req, res) {
 
     const payload = {
       status: 'ok',
-      version: '2.5.33',
+      version: '2.5.34',
       total_traces: traces.length,
       by_phone: byPhone,
       recent: traces.slice(0, 50),
