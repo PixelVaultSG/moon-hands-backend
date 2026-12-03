@@ -73,7 +73,7 @@ const D360_ENDPOINTS = [
   'https://waba-sandbox.360dialog.io/messages'
 ];
 
-async function sendWhatsAppMessage(phoneNumber, message, apiKey) {
+async function sendWhatsAppMessage(phoneNumber, message, apiKey, meta = {}) {
   const key = apiKey || process.env.D360_API_KEY;
   if (!key) {
     console.error('[REMINDER] No D360_API_KEY available');
@@ -101,6 +101,11 @@ async function sendWhatsAppMessage(phoneNumber, message, apiKey) {
       });
 
       if (response.ok) {
+        // v2.5.34: register wamid so a 'failed' status callback matches this message
+        try {
+          const d = await response.json();
+          require('../server/delivery-monitor').recordOutbound(d?.messages?.[0]?.id, { phone: phoneNumber, kind: meta.kind || 'reminder', text: message, clientId: meta.clientId || null });
+        } catch (e) { /* telemetry only */ }
         console.log(`[REMINDER] Sent via ${endpoint.split('/')[2]}`);
         return true;
       }
@@ -118,7 +123,7 @@ async function sendWhatsAppMessage(phoneNumber, message, apiKey) {
 
 // v2.3.3: interactive (button/CTA) sender — same multi-endpoint D360 pattern.
 // Used for the post-approval "Add to Calendar" CTA.
-async function sendWhatsAppInteractive(phoneNumber, interactivePayload, apiKey) {
+async function sendWhatsAppInteractive(phoneNumber, interactivePayload, apiKey, meta = {}) {
   const key = apiKey || process.env.D360_API_KEY;
   if (!key) {
     console.error('[REMINDER] No D360_API_KEY available');
@@ -146,6 +151,11 @@ async function sendWhatsAppInteractive(phoneNumber, interactivePayload, apiKey) 
       });
 
       if (response.ok) {
+        // v2.5.34: register wamid so a 'failed' status callback matches this message
+        try {
+          const d = await response.json();
+          require('../server/delivery-monitor').recordOutbound(d?.messages?.[0]?.id, { phone: phoneNumber, kind: meta.kind || 'reminder (interactive)', interactive: interactivePayload, clientId: meta.clientId || null });
+        } catch (e) { /* telemetry only */ }
         console.log(`[REMINDER] Interactive sent via ${endpoint.split('/')[2]}`);
         return true;
       }
@@ -225,7 +235,8 @@ async function send24hReminders() {
     const sent = await sendWhatsAppMessage(
       apt.customer_phone,
       message,
-      await resolveD360ApiKey(apt.client_id) // v2.5.6 (F1): send from the clinic's own number
+      await resolveD360ApiKey(apt.client_id), // v2.5.6 (F1): send from the clinic's own number
+      { kind: '24h reminder', clientId: apt.client_id } // v2.5.34: delivery-failure attribution
     );
 
     if (sent) {
@@ -279,7 +290,8 @@ async function send1hReminders() {
     const sent = await sendWhatsAppMessage(
       apt.customer_phone,
       message,
-      await resolveD360ApiKey(apt.client_id) // v2.5.6 (F1)
+      await resolveD360ApiKey(apt.client_id), // v2.5.6 (F1)
+      { kind: '1h reminder', clientId: apt.client_id } // v2.5.34: delivery-failure attribution
     );
 
     if (sent) {
@@ -346,7 +358,8 @@ async function send48hFollowups() {
     const sent = await sendWhatsAppMessage(
       apt.customer_phone,
       message,
-      await resolveD360ApiKey(apt.client_id) // v2.5.6 (F1)
+      await resolveD360ApiKey(apt.client_id), // v2.5.6 (F1)
+      { kind: '48h follow-up', clientId: apt.client_id } // v2.5.34: delivery-failure attribution
     );
 
     if (sent) {
@@ -381,7 +394,8 @@ async function sendApprovalConfirmation(appointmentId) {
   const sent = await sendWhatsAppMessage(
     apt.customer_phone,
     message,
-    await resolveD360ApiKey(apt.client_id) // v2.5.6 (F1): approval confirmation leaves from the clinic's number
+    await resolveD360ApiKey(apt.client_id), // v2.5.6 (F1): approval confirmation leaves from the clinic's number
+    { kind: 'booking confirmation', clientId: apt.client_id } // v2.5.34: delivery-failure attribution
   );
 
   // v2.3.3 (Ash): the "Add to Calendar" CTA fires ONLY now — at clinic
@@ -393,7 +407,7 @@ async function sendApprovalConfirmation(appointmentId) {
       const ref = String(apt.id);
       const icsUrl = `${baseUrl}/calendar-event/${ref}?date=${apt.appointment_date}&time=${String(apt.appointment_time).slice(0, 5)}&treatment=${encodeURIComponent(apt.service || 'Appointment')}&clinic=${encodeURIComponent(apt.clients?.name || 'Pixel Vault')}&duration=${parseInt(apt.duration) || 60}`;
       const { getCalendarCTAButtons } = require('../ai/whatsapp-interactive');
-      await sendWhatsAppInteractive(apt.customer_phone, getCalendarCTAButtons(ref, icsUrl));
+      await sendWhatsAppInteractive(apt.customer_phone, getCalendarCTAButtons(ref, icsUrl), null, { kind: 'Add-to-Calendar CTA', clientId: apt.client_id }); // v2.5.34: delivery-failure attribution
     } catch (ctaErr) {
       console.error('[REMINDER] Calendar CTA send failed (confirmation already sent):', ctaErr.message);
     }
