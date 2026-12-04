@@ -256,3 +256,14 @@ A-1 ✓ v2.5.25 · A-2 ✓ v2.5.24 · A-3 ✓ v2.5.25 · A-4 ✓ v2.5.26 (migrat
 **Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new interactive prefixes. New modules utils/whatsapp-templates.js and utils/calendar-tracking.js are outbound/tracking only — no patient-visible behavior change inside the WhatsApp window. Template replies (CONFIRM/RESCHEDULE typed text) flow through the normal intent router, so no payload-handling surface was added.
 
 **Known limits:** tracking columns (cal_cta_sent_at, cal_cta_tapped_at, cal_nudge_sent) require an ALTER TABLE in Supabase before the marker/reset/nudge activate — code is dormant via 42703 latch until then. The nudge itself is a free-form send, so it only delivers while the patient's 24h window is open; otherwise it stays queued and expires silently at the appointment. Template approval is per-WABA: every onboarded clinic needs its own copies submitted via its own 360dialog channel key (submission is automatable, approval latency is Meta's).
+
+## v2.5.36 — ICS alarms reduced to 24h + 1h (iOS 2-alert cap, Ash decision)
+
+**Date:** 2026-12-05
+**Harness:** T102
+
+| Change | File | What |
+|---|---|---|
+| Drop the 15-minute VALARM | server.js (/calendar-event) | iOS Calendar imports at most 2 alerts per event (Mac and Google allow more) and silently dropped the 24h alarm when the ICS carried 3. Now exactly 2 alarms everywhere: -P1D + -PT1H. Found during Ash's UVT tap test |
+
+**Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new surfaces. T100's ICS cadence pin updated to match (24h + 1h).

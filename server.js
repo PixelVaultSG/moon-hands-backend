@@ -214,7 +214,7 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({
       status: 'ok',
       service: 'moon-hands',
-      version: '2.5.35',
+      version: '2.5.36',
       webhook: !!webhookHandler,
       telegram: telegramOk,
       // v2.5.2: real polling telemetry — a deaf bot must be VISIBLE, not green
@@ -313,11 +313,12 @@ const server = http.createServer(async (req, res) => {
         address ? `LOCATION:${address}` : '',
         'STATUS:CONFIRMED',
         'SEQUENCE:0',
-        // v2.5.34 (Ash, calendar-first): the patient's own calendar is now the
-        // reminder backbone — mirrors the WhatsApp cadence (24h + 1h) plus the
-        // existing 15min nudge. Calendar alarms have no 24h-window rule, no
-        // per-message cost, and no approval regime. Google Calendar honors up
-        // to 5 reminders per event; we use 3.
+        // v2.5.34 (Ash, calendar-first): the patient's own calendar is the
+        // reminder backbone. Calendar alarms have no 24h-window rule, no
+        // per-message cost, and no approval regime.
+        // v2.5.36 (Ash): exactly TWO alarms (24h + 1h). iOS Calendar imports
+        // at most 2 alerts per event and dropped the 24h alarm when we
+        // shipped 3; Google honors up to 5. Uniform 24h + 1h everywhere.
         'BEGIN:VALARM',
         'ACTION:DISPLAY',
         'DESCRIPTION:Appointment tomorrow',
@@ -327,11 +328,6 @@ const server = http.createServer(async (req, res) => {
         'ACTION:DISPLAY',
         'DESCRIPTION:Appointment in 1 hour',
         'TRIGGER:-PT1H',
-        'END:VALARM',
-        'BEGIN:VALARM',
-        'ACTION:DISPLAY',
-        'DESCRIPTION:Appointment in 15 minutes',
-        'TRIGGER:-PT15M',
         'END:VALARM',
         'END:VEVENT',
         'END:VCALENDAR'
@@ -446,7 +442,7 @@ setTimeout(async () => {
       return;
     }
     const report = await calendarSelfCheck(clinics || []);
-    const lines = [`🚀 v2.5.35 boot calendar canary`, ''];
+    const lines = [`🚀 v2.5.36 boot calendar canary`, ''];
     for (const c of report.clinics) {
       lines.push(`${c.ok ? '✅' : '❌'} ${c.name}, ${c.detail}`);
       if (!c.ok) console.error(`[BOOT_CANARY] ${c.name}: ${c.detail}`);
