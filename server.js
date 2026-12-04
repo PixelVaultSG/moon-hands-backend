@@ -214,7 +214,7 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({
       status: 'ok',
       service: 'moon-hands',
-      version: '2.5.34',
+      version: '2.5.35',
       webhook: !!webhookHandler,
       telegram: telegramOk,
       // v2.5.2: real polling telemetry — a deaf bot must be VISIBLE, not green
@@ -343,6 +343,9 @@ const server = http.createServer(async (req, res) => {
         'Content-Length': Buffer.byteLength(icsContent)
       });
       res.end(icsContent);
+      // v2.5.35 (Ash): record the tap — the closest honest signal of "patient
+      // added to calendar". Non-blocking; never delays the download.
+      require('./utils/calendar-tracking').markCalCtaTapped(bookingRef).catch(() => {});
       return;
     } catch (err) {
       console.error(`[CALENDAR] Error generating .ics: ${err.message}`);
@@ -443,7 +446,7 @@ setTimeout(async () => {
       return;
     }
     const report = await calendarSelfCheck(clinics || []);
-    const lines = [`🚀 v2.5.34 boot calendar canary`, ''];
+    const lines = [`🚀 v2.5.35 boot calendar canary`, ''];
     for (const c of report.clinics) {
       lines.push(`${c.ok ? '✅' : '❌'} ${c.name}, ${c.detail}`);
       if (!c.ok) console.error(`[BOOT_CANARY] ${c.name}: ${c.detail}`);

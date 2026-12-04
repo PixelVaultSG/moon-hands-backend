@@ -239,3 +239,20 @@ A-1 ✓ v2.5.25 · A-2 ✓ v2.5.24 · A-3 ✓ v2.5.25 · A-4 ✓ v2.5.26 (migrat
 **Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). NEW inbound surface: delivery-status callbacks (value.statuses) — read-only, no patient state mutation, no reply path. NEW Telegram callback prefix: remed: (admin-gated). New module server/delivery-monitor.js: in-memory rings only, zero DB writes, zero patient-visible behavior change.
 
 **Known limits:** rings are in-memory — after a Render restart, remediation buttons expire with a plain explanation and pre-restart failures alert as "untracked". Retry of a window-closed patient is accepted by 360dialog then dropped again — the listener catches the second failure and re-alerts (closed loop, honest by construction).
+
+## v2.5.35 — Meta utility templates + calendar tap tracking + add-to-calendar nudge (Ash directive)
+
+**Date:** 2026-12-03
+**Harness:** T101
+
+| Change | File | What |
+|---|---|---|
+| Meta utility template set (NEW MODULE) | utils/whatsapp-templates.js | 3 templates submitted to the demo WABA via 360dialog channel key: mh_appt_reminder (5 vars, typed CONFIRM/RESCHEDULE instructions), mh_appt_today (4 vars), mh_post_visit (2 vars). Category UTILITY, language en. Quick-reply buttons dropped after live rejection (Meta subcode 2388405: quick replies not allowed on UTILITY). submitTemplates idempotent (lists existing names first); getApprovedTemplates 10-min cache; sendTemplate 2-endpoint fallback and records outbound wamid into the delivery monitor |
+| Smart reminder send path | jobs/reminders.js | sendReminderSmart: patient inbound within 24h -> free-form (free); window closed and template approved -> template; template not yet approved -> free-form fallback (acceptance recorded, delivery not guaranteed). Wired into 24h (mh_appt_reminder), 1h (mh_appt_today), 48h (mh_post_visit) jobs with clinic-name preloads |
+| Calendar CTA tap tracking (NEW DB COLUMNS, latched) | utils/calendar-tracking.js (NEW), server.js (/calendar-event), jobs/reminders.js (sendApprovalConfirmation) | cal_cta_sent_at set on approval CTA; a later re-approval (reschedule/new booking) resets cal_cta_tapped_at and cal_nudge_sent. ICS download marks cal_cta_tapped_at. Missing columns latch the feature off gracefully (Postgres 42703), same pattern as utils/d360-keys.js |
+| Add-to-calendar nudge job | jobs/reminders.js (sendCalNudges, in runAllReminders) | Rows with link sent, no tap, no nudge, status confirmed, date >= today. computeNudgePlan implements Ash's timing rule: due = sent + 24h; due inside working hours -> send at due; due after today's close -> send early prior to end of day; off-hours -> next working slot (<24h grace). Skips (stays queued) when the patient's WhatsApp window is closed; sets cal_nudge_sent on send |
+| My Bookings calendar marker | telegram/bot.js | Each booking row shows 📆✓ (calendar saved) or 📆✗ (link sent, not tapped yet) when tracking columns exist, with a legend line |
+
+**Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new interactive prefixes. New modules utils/whatsapp-templates.js and utils/calendar-tracking.js are outbound/tracking only — no patient-visible behavior change inside the WhatsApp window. Template replies (CONFIRM/RESCHEDULE typed text) flow through the normal intent router, so no payload-handling surface was added.
+
+**Known limits:** tracking columns (cal_cta_sent_at, cal_cta_tapped_at, cal_nudge_sent) require an ALTER TABLE in Supabase before the marker/reset/nudge activate — code is dormant via 42703 latch until then. The nudge itself is a free-form send, so it only delivers while the patient's 24h window is open; otherwise it stays queued and expires silently at the appointment. Template approval is per-WABA: every onboarded clinic needs its own copies submitted via its own 360dialog channel key (submission is automatable, approval latency is Meta's).

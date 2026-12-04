@@ -1523,12 +1523,17 @@ bot.hears('📋 My Bookings', safeHandler('📋 My Bookings', async (ctx) => {
   const lines = [`📋 *UPCOMING BOOKINGS (${bookings.length})*`, ''];
   for (const b of bookings) {
     const clinicTag = clinicIds.length === 0 ? ` · ${esc1(b.clients?.name || '?')}` : '';
+    // v2.5.35 (Ash): Add-to-Calendar tap state — the closest honest signal of
+    // "patient saved it". ✗ means the link was sent but never tapped; the
+    // calendar nudge job (business hours, window-checked) follows up once.
+    const calTag = b.cal_cta_sent_at ? (b.cal_cta_tapped_at ? ' · 📆✓' : ' · 📆✗') : '';
     lines.push(
-      `${statusEmoji[b.status] || '❓'} *${b.appointment_date}* ${String(b.appointment_time).slice(0, 5)}, ${esc1(b.customer_name || '?')}, ${esc1(b.service || 'General')}${clinicTag}`
+      `${statusEmoji[b.status] || '❓'} *${b.appointment_date}* ${String(b.appointment_time).slice(0, 5)}, ${esc1(b.customer_name || '?')}, ${esc1(b.service || 'General')}${calTag}${clinicTag}`
     );
   }
   lines.push('');
   lines.push('_⏳ = pending approval · 🔄 = alternative time suggested_');
+  lines.push('_📆✓ = calendar saved · 📆✗ = link sent, not tapped yet_');
 
   // v2.2.3: pending bookings get inline Approve/Reject right in this list,
   // so staff act here instead of hunting the notification message. The
@@ -1869,7 +1874,7 @@ bot.catch((err, ctx) => {
 // taps/commands. Replay safety: onboarding resolveSubmission only matches
 // status='pending' (replayed taps degrade to "not found"), and confirm_alt_
 // has the v2.4.6 acceptance-marker guard.
-const BOT_VERSION = '2.5.34';
+const BOT_VERSION = '2.5.35';
 const RETRY_DELAY_MS = 3000;
 const RETRY_DELAY_CAP_MS = 30000;
 const STABLE_MS = 5 * 60 * 1000;

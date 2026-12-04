@@ -224,6 +224,10 @@ async function send24hReminders() {
 
   if (!appointments || appointments.length === 0) return;
 
+  // v2.5.35: clinic names for template parameters
+  const { data: clinics24 } = await db.supabase.from('clients').select('id, name').in('id', clientIds);
+  const clinicName24 = Object.fromEntries((clinics24 || []).map(c => [c.id, c.name]));
+
   for (const apt of appointments) {
     const message = REMINDER_MESSAGES['24h'](
       apt.customer_name,
@@ -232,9 +236,11 @@ async function send24hReminders() {
       apt.appointment_time
     );
 
-    const sent = await sendWhatsAppMessage(
+    const sent = await sendReminderSmart(
       apt.customer_phone,
       message,
+      'mh_appt_reminder',
+      [apt.customer_name || 'there', apt.service || 'appointment', clinicName24[apt.client_id] || 'the clinic', formatDateStrDisplay(apt.appointment_date), normalizeTimeStr(apt.appointment_time)],
       await resolveD360ApiKey(apt.client_id), // v2.5.6 (F1): send from the clinic's own number
       { kind: '24h reminder', clientId: apt.client_id } // v2.5.34: delivery-failure attribution
     );
@@ -280,6 +286,10 @@ async function send1hReminders() {
   // Filter to appointments within 45-75 minutes from now (SG clock)
   const targetApts = appointments.filter(apt => inOneHourWindow(apt.appointment_time, sg.nowMinutes));
 
+  // v2.5.35: clinic names for template parameters
+  const { data: clinics1h } = await db.supabase.from('clients').select('id, name').in('id', clientIds);
+  const clinicName1h = Object.fromEntries((clinics1h || []).map(c => [c.id, c.name]));
+
   for (const apt of targetApts) {
     const message = REMINDER_MESSAGES['1h'](
       apt.customer_name,
@@ -287,9 +297,11 @@ async function send1hReminders() {
       normalizeTimeStr(apt.appointment_time)
     );
 
-    const sent = await sendWhatsAppMessage(
+    const sent = await sendReminderSmart(
       apt.customer_phone,
       message,
+      'mh_appt_today',
+      [apt.customer_name || 'there', apt.service || 'appointment', clinicName1h[apt.client_id] || 'the clinic', normalizeTimeStr(apt.appointment_time)],
       await resolveD360ApiKey(apt.client_id), // v2.5.6 (F1)
       { kind: '1h reminder', clientId: apt.client_id } // v2.5.34: delivery-failure attribution
     );
@@ -334,6 +346,10 @@ async function send48hFollowups() {
 
   if (!appointments || appointments.length === 0) return;
 
+  // v2.5.35: clinic names for template parameters
+  const { data: clinics48 } = await db.supabase.from('clients').select('id, name').in('id', clientIds);
+  const clinicName48 = Object.fromEntries((clinics48 || []).map(c => [c.id, c.name]));
+
   for (const apt of appointments) {
     // v2.5.31: never interrupt a staff takeover with an automated follow-up.
     // Skip WITHOUT marking followup_48h_sent — this job runs every 15 min,
@@ -355,9 +371,11 @@ async function send48hFollowups() {
       aftercareByClient[apt.client_id]
     );
 
-    const sent = await sendWhatsAppMessage(
+    const sent = await sendReminderSmart(
       apt.customer_phone,
       message,
+      'mh_post_visit',
+      [apt.customer_name || 'there', clinicName48[apt.client_id] || 'the clinic'],
       await resolveD360ApiKey(apt.client_id), // v2.5.6 (F1)
       { kind: '48h follow-up', clientId: apt.client_id } // v2.5.34: delivery-failure attribution
     );
@@ -411,6 +429,10 @@ async function sendApprovalConfirmation(appointmentId) {
     } catch (ctaErr) {
       console.error('[REMINDER] Calendar CTA send failed (confirmation already sent):', ctaErr.message);
     }
+    // v2.5.35 (Ash): link (re-)sent — reset calendar tap state + nudge flag.
+    // A resend means the booking changed (reschedule/alt-time), so the old
+    // tap no longer counts and the patient gets one fresh nudge window.
+    require('../utils/calendar-tracking').markCalCtaSent(apt.id).catch(() => {});
   }
 
   return sent;
@@ -418,9 +440,88 @@ async function sendApprovalConfirmation(appointmentId) {
 
 // ─── HELPERS ──────────────────────────────────────────────────────
 
+// v2.5.35 (Ash): free-form inside the WhatsApp window (free tier), approved
+// template outside it. Template status is polled against the clinic's own
+// WABA (10-min cache); if not yet approved we fall back to free-form and the
+// v2.5.34 delivery monitor alerts on the drop.
+async function sendReminderSmart(phone, freeText, tplName, tplParams, apiKey, meta) {
+  const { getLastInboundAt, isWhatsAppWindowOpen } = require('../utils/calendar-tracking');
+  const { getApprovedTemplates, sendTemplate } = require('../utils/whatsapp-templates');
+  const lastIn = await getLastInboundAt(meta.clientId, phone);
+  if (isWhatsAppWindowOpen(lastIn)) {
+    return sendWhatsAppMessage(phone, freeText, apiKey, meta);
+  }
+  const approved = await getApprovedTemplates(apiKey || process.env.D360_API_KEY);
+  if (approved.has(tplName)) {
+    console.log(`[REMINDER] window closed for ${String(phone).slice(-4)}, sending ${tplName} template`);
+    return sendTemplate(phone, tplName, tplParams, apiKey, meta);
+  }
+  console.log(`[REMINDER] window closed for ${String(phone).slice(-4)} but ${tplName} not approved yet, free-form fallback`);
+  return sendWhatsAppMessage(phone, freeText, apiKey, meta);
+}
+
 function minutesFromTime(timeStr) {
   const [h, m] = timeStr.split(':').map(Number);
   return h * 60 + m;
+}
+
+// ─── CALENDAR NUDGES (v2.5.35, Ash) ───────────────────────────────
+// If the patient never tapped the Add-to-Calendar link within ~24h of
+// approval, nudge them once — business-hours only, WhatsApp-window-checked,
+// timing per computeNudgePlan (due at +24h; early before end of day if due
+// falls after close; next working slot otherwise).
+let calNudgeLatch = false;
+
+async function sendCalNudges() {
+  if (calNudgeLatch) return;
+  const sg = sgNowParts();
+  if (!inSendWindow(sg.nowHour)) return; // business hours only (SG)
+
+  const { computeNudgePlan, getLastInboundAt, isWhatsAppWindowOpen } = require('../utils/calendar-tracking');
+
+  const { data: appointments, error } = await db.supabase
+    .from('appointments')
+    .select('*')
+    .not('cal_cta_sent_at', 'is', null)
+    .is('cal_cta_tapped_at', null)
+    .eq('cal_nudge_sent', false)
+    .eq('status', 'confirmed')
+    .gte('appointment_date', sg.todayStr);
+
+  if (error && error.code === '42703') { calNudgeLatch = true; console.warn('[CAL-NUDGE] columns missing (42703) - job latched off until SQL migration runs'); return; }
+  if (!appointments || appointments.length === 0) return;
+
+  const clientIds = [...new Set(appointments.map(a => a.client_id))];
+  const { data: clinics } = await db.supabase.from('clients').select('id, name').in('id', clientIds);
+  const clinicName = Object.fromEntries((clinics || []).map(c => [c.id, c.name]));
+
+  let sentCount = 0;
+  for (const apt of appointments) {
+    const plan = computeNudgePlan(apt.cal_cta_sent_at, new Date());
+    if (plan.action !== 'send') continue;
+
+    // Never fire into a closed WhatsApp window — the nudge stays queued for
+    // the next cycle while the patient is reachable again.
+    const lastIn = await getLastInboundAt(apt.client_id, apt.customer_phone);
+    if (!isWhatsAppWindowOpen(lastIn)) {
+      console.log(`[CAL-NUDGE] skip ${String(apt.customer_phone).slice(-4)} - WhatsApp window closed, nudge stays queued`);
+      continue;
+    }
+
+    const baseUrl = process.env.WEBHOOK_BASE_URL || 'https://moon-hands-backend.onrender.com';
+    const ref = String(apt.id);
+    const clinic = clinicName[apt.client_id] || 'the clinic';
+    const icsUrl = `${baseUrl}/calendar-event/${ref}?date=${apt.appointment_date}&time=${String(apt.appointment_time).slice(0, 5)}&treatment=${encodeURIComponent(apt.service || 'Appointment')}&clinic=${encodeURIComponent(clinic)}&duration=${parseInt(apt.duration) || 60}`;
+    const nudge = `Hi ${apt.customer_name || 'there'}, one small tip for your ${apt.service || 'appointment'} at ${clinic} on ${formatDateStrDisplay(apt.appointment_date)} at ${normalizeTimeStr(apt.appointment_time)}: tap the link below to add it to your calendar, and your phone will remind you automatically.\n\n${icsUrl}`;
+
+    const sent = await sendWhatsAppMessage(apt.customer_phone, nudge, await resolveD360ApiKey(apt.client_id), { kind: 'calendar nudge', clientId: apt.client_id });
+    if (sent) {
+      await db.supabase.from('appointments').update({ cal_nudge_sent: true }).eq('id', apt.id);
+      sentCount++;
+      console.log(`[CAL-NUDGE] sent to ${String(apt.customer_phone).slice(-4)} (${plan.reason})`);
+    }
+  }
+  if (sentCount) console.log(`[CAL-NUDGE] Sent ${sentCount} calendar nudges`);
 }
 
 // ─── CRON RUNNER ──────────────────────────────────────────────────
@@ -430,6 +531,7 @@ async function runAllReminders() {
   await send24hReminders();
   await send1hReminders();
   await send48hFollowups();
+  await sendCalNudges(); // v2.5.35
   console.log('[REMINDERS] Complete');
 }
 
@@ -440,7 +542,9 @@ module.exports = {
   send24hReminders,
   send1hReminders,
   send48hFollowups,
+  sendCalNudges,
   sendApprovalConfirmation,
+  sendReminderSmart,
   sendWhatsAppMessage,
   sgNowParts,
   inOneHourWindow,
