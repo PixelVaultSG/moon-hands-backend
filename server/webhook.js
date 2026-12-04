@@ -1739,7 +1739,7 @@ async function handleTrace(req, res) {
 
     const payload = {
       status: 'ok',
-      version: '2.5.34',
+      version: '2.5.35',
       total_traces: traces.length,
       by_phone: byPhone,
       recent: traces.slice(0, 50),
