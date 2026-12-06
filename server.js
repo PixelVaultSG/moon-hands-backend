@@ -214,7 +214,7 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({
       status: 'ok',
       service: 'moon-hands',
-      version: '2.5.36',
+      version: '2.5.37',
       webhook: !!webhookHandler,
       telegram: telegramOk,
       // v2.5.2: real polling telemetry — a deaf bot must be VISIBLE, not green
@@ -442,7 +442,7 @@ setTimeout(async () => {
       return;
     }
     const report = await calendarSelfCheck(clinics || []);
-    const lines = [`🚀 v2.5.36 boot calendar canary`, ''];
+    const lines = [`🚀 v2.5.37 boot calendar canary`, ''];
     for (const c of report.clinics) {
       lines.push(`${c.ok ? '✅' : '❌'} ${c.name}, ${c.detail}`);
       if (!c.ok) console.error(`[BOOT_CANARY] ${c.name}: ${c.detail}`);
@@ -451,6 +451,16 @@ setTimeout(async () => {
     if (!report.holiday.ok) console.error(`[BOOT_CANARY] holidays: ${report.holiday.detail}`);
     const anyFail = report.clinics.some(c => !c.ok) || !report.holiday.ok;
     if (anyFail) lines.push('', 'Fix: share the clinic Google Calendar with moon-hands-calendar@moon-hands.iam.gserviceaccount.com ("Make changes to events"), or run /calcheck to re-test.');
+    // v2.5.37 (Ash): surface the boot env audit in this same Telegram
+    // message — until now, missing CRITICAL vars only console.error'd at
+    // boot and were invisible unless someone read Render logs. (If
+    // TELEGRAM_* itself is missing this message can never send; the loud
+    // boot console scream below is the only channel for that case.)
+    if (missingCritical.length) {
+      lines.push('', `🚨 CRITICAL env missing/invalid: ${missingCritical.join(', ')}`, 'Fix: Render Dashboard → Environment → add/fix → Manual Deploy.');
+    } else {
+      lines.push('', '✅ Critical env vars OK (Supabase, Telegram, OpenAI, D360)');
+    }
     await notifyAdmin(lines.join('\n'));
     console.log(`[BOOT_CANARY] done, ${report.clinics.filter(c => c.ok).length}/${report.clinics.length} clinic calendars OK, holidays ${report.holiday.ok ? 'OK' : 'FAIL'}`);
   } catch (canaryErr) {
@@ -494,6 +504,13 @@ if (missingCritical.length) {
   missingCritical.forEach(k => console.error(`   - ${k}`));
   console.error('   Go to Render Dashboard → Environment → Add them');
   console.error('   Webhook routes will return 503 until fixed.\n');
+  // v2.5.37: if the admin-alert channel itself is down, Telegram can never
+  // alert us — the Render console is the ONLY channel. Make it unmissable.
+  if (missingCritical.some(k => k.startsWith('TELEGRAM_'))) {
+    for (let i = 0; i < 5; i++) {
+      console.error('🚨🚨🚨 TELEGRAM ADMIN ALERTS DISABLED — delivery-failure and boot-canary alerts will NOT reach you. Set TELEGRAM_BOT_TOKEN + TELEGRAM_ADMIN_CHAT_ID in Render env.');
+    }
+  }
   // DON'T exit — server is already listening
 } else {
   console.log('\n✅ All critical env vars OK. Loading modules...\n');

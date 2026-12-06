@@ -267,3 +267,18 @@ A-1 ✓ v2.5.25 · A-2 ✓ v2.5.24 · A-3 ✓ v2.5.25 · A-4 ✓ v2.5.26 (migrat
 | Drop the 15-minute VALARM | server.js (/calendar-event) | iOS Calendar imports at most 2 alerts per event (Mac and Google allow more) and silently dropped the 24h alarm when the ICS carried 3. Now exactly 2 alarms everywhere: -P1D + -PT1H. Found during Ash's UVT tap test |
 
 **Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new surfaces. T100's ICS cadence pin updated to match (24h + 1h).
+
+## v2.5.37 — delivery-alert export fix + Retry guard + env canary + CONFIRM gate + nudge CTA
+
+**Date:** 2026-12-06
+**Harness:** T103
+
+| Change | File | What |
+|---|---|---|
+| Export sendAdminMessage | telegram/change-requests.js | Root cause of the silent delivery alerts (prod Dec 4-5): delivery-monitor destructures `sendAdminMessage` from this module, but it was defined and never exported — every failure alert crashed with "sendAdminMessage is not a function". Harness never caught it (mock injected via _setSenderForTests); the export is now pinned |
+| Retry button guard | server/delivery-monitor.js | Untracked failures (pre-restart sends) carry no text/interactive — Retry would literally resend the placeholder "(interactive message)". The button now renders only when there is something to resend (Open chat + Ack always stay) |
+| Env audit in boot canary | server.js | Missing CRITICAL env vars used to console.error at boot only. Now appended to the boot-canary Telegram message; if TELEGRAM_* itself is missing, a 5x console scream is the only channel (Telegram can never alert about itself) |
+| Bare-CONFIRM acknowledgment | ai/smart-router.js (STEP 0b) | UVT finding: "CONFIRM" to the 24h reminder with expired state fell through to the LLM (generic greeting / "please clarify"). A <=2-word confirmation + IDLE state + an upcoming confirmed booking for THIS clinic now gets a deterministic confirmation recap |
+| Nudge as CTA card | jobs/reminders.js + ai/whatsapp-interactive.js | The 24h no-tap nudge showed the raw Render backend URL (Ash: unprofessional). Now resends the same Add-to-Calendar CTA button card as the approval flow, with nudge copy as the body; getCalendarCTAButtons gains an optional bodyText param |
+
+**Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new patient-facing surfaces beyond the STEP 0b deterministic reply.

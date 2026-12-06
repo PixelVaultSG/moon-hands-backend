@@ -129,7 +129,10 @@ async function onDeliveryFailed(st, fallbackClientId, fallbackClinicName) {
 
   const buttons = [];
   if (phone) buttons.push({ text: '💬 Open chat', url: `https://wa.me/${String(phone).replace(/\D/g, '')}` });
-  buttons.push({ text: '🔁 Retry', callback_data: `remed:retry:${remedId}` });
+  // v2.5.37: no Retry button when there is nothing to resend — untracked
+  // failures (pre-restart sends) carry neither text nor interactive, and
+  // Retry would literally re-send the placeholder "(interactive message)".
+  if (r.text || r.interactive) buttons.push({ text: '🔁 Retry', callback_data: `remed:retry:${remedId}` });
   buttons.push({ text: '✅ Ack', callback_data: `remed:ack:${remedId}` });
 
   await sendTelegram(text, { inline_keyboard: [buttons] });

@@ -437,12 +437,14 @@ function getConfirmationCard({ date, time, treatments, totalDuration, totalPrice
 /**
  * Calendar CTA buttons — links to .ics endpoint for both Android & iPhone
  */
-function getCalendarCTAButtons(bookingRef, icsUrl) {
+function getCalendarCTAButtons(bookingRef, icsUrl, bodyText) {
   return {
     type: 'interactive',
     interactive: {
       type: 'cta_url',
-      body: { text: 'Add this appointment to your calendar so you don\'t forget!' },
+      // v2.5.37: callers may override the body — the 24h no-tap nudge
+      // resends this same button card with its own nudge copy.
+      body: { text: bodyText || 'Add this appointment to your calendar so you don\'t forget!' },
       footer: { text: 'Works with Apple, Google & Outlook calendars' },
       action: {
         name: 'cta_url',

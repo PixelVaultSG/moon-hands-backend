@@ -171,6 +171,59 @@ async function routeMessage(message, clinicConfig, patientPhone = null, conversa
     }
   }
   
+  // ── STEP 0b: bare CONFIRM against an upcoming confirmed booking ─────
+  // v2.5.37 (Ash UVT, Dec 6): patient replied "CONFIRM" to the 24h
+  // reminder ~2h later; conversation state had expired back to IDLE, so
+  // the message fell through to the LLM, which answered with a generic
+  // greeting / "please clarify what you would like to confirm". A short
+  // confirmation with no active flow AND a confirmed upcoming booking now
+  // gets a deterministic acknowledgment instead.
+  // Guards (ALL must hold, else normal routing):
+  //   • ≤2 words + isConfirmation — "confirm my booking for tomorrow"
+  //     (3+ words) still falls through to intent routing;
+  //   • state === IDLE — booking-flow YES (AWAITING_* states) and
+  //     cancel-YES (cancel_pending, intercepted in bot-engine before the
+  //     router) never reach this gate;
+  //   • a CONFIRMED booking today-or-later exists for THIS clinic —
+  //     otherwise we would falsely tell the patient "you're all set".
+  const trimmedMsg = String(message || '').trim();
+  if (isConfirmation(trimmedMsg) && trimmedMsg.split(/\s+/).length <= 2 && clinicConfig?.id) {
+    const confirmGateState = getState(phone);
+    if (confirmGateState.state === BOOKING_STATES.IDLE) {
+      try {
+        const db = require('../supabase/client');
+        const sgToday = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Singapore' });
+        const { data: upcoming } = await db.supabase
+          .from('appointments')
+          .select('customer_name, service, appointment_date, appointment_time')
+          .eq('customer_phone', phone)
+          .eq('client_id', clinicConfig.id) // DATA ISOLATION
+          .eq('status', 'confirmed')
+          .gte('appointment_date', sgToday)
+          .order('appointment_date', { ascending: true })
+          .order('appointment_time', { ascending: true })
+          .limit(1);
+        if (upcoming && upcoming.length > 0) {
+          const appt = upcoming[0];
+          const { formatBookingDateTime } = require('../utils/date-helpers');
+          const when = formatBookingDateTime(appt.appointment_date, appt.appointment_time);
+          const svc = appt.service ? `${appt.service} appointment` : 'appointment';
+          const who = appt.customer_name ? `, ${appt.customer_name}` : '';
+          console.log(`[SMART_ROUTER] STEP 0b: bare CONFIRM acknowledged (${appt.appointment_date} ${String(appt.appointment_time || '').slice(0, 5)})`);
+          return {
+            text: `You're all set${who}! Your ${svc} at ${clinicConfig.name || 'the clinic'} is confirmed for ${when}. See you then! If anything changes, just reply RESCHEDULE.`,
+            source: 'hardcoded',
+            intents: ['confirm_ack'],
+            cost_saved: 1,
+            latency_ms: Date.now() - startTime
+          };
+        }
+      } catch (e) {
+        console.error('[SMART_ROUTER] STEP 0b confirm-gate error (falling through to normal routing):', e.message);
+      }
+    }
+  }
+
   // ── STEP 1: Check conversation state ────────────────────────────
   const currentState = getState(phone);
   
