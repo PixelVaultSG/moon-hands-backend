@@ -270,4 +270,10 @@ module.exports = {
   rejectChangeRequest,
   listPendingRequests,
   ACTION_LABELS,
+  // v2.5.37: delivery-monitor destructures sendAdminMessage from this
+  // module, but it was defined here and NEVER exported — every WhatsApp
+  // delivery-failure alert crashed with "sendAdminMessage is not a
+  // function" (prod, Dec 4-5). The harness never saw it because tests
+  // inject a mock via _setSenderForTests. Now exported + pinned by T103.
+  sendAdminMessage,
 };

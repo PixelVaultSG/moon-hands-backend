@@ -512,9 +512,14 @@ async function sendCalNudges() {
     const ref = String(apt.id);
     const clinic = clinicName[apt.client_id] || 'the clinic';
     const icsUrl = `${baseUrl}/calendar-event/${ref}?date=${apt.appointment_date}&time=${String(apt.appointment_time).slice(0, 5)}&treatment=${encodeURIComponent(apt.service || 'Appointment')}&clinic=${encodeURIComponent(clinic)}&duration=${parseInt(apt.duration) || 60}`;
-    const nudge = `Hi ${apt.customer_name || 'there'}, one small tip for your ${apt.service || 'appointment'} at ${clinic} on ${formatDateStrDisplay(apt.appointment_date)} at ${normalizeTimeStr(apt.appointment_time)}: tap the link below to add it to your calendar, and your phone will remind you automatically.\n\n${icsUrl}`;
-
-    const sent = await sendWhatsAppMessage(apt.customer_phone, nudge, await resolveD360ApiKey(apt.client_id), { kind: 'calendar nudge', clientId: apt.client_id });
+    // v2.5.37 (Ash): the raw icsUrl text looked unprofessional — it
+    // exposed the Render backend URL to patients. Resend the SAME
+    // Add-to-Calendar CTA button card the approval flow uses, with the
+    // nudge copy as the button body: one tap, no visible URL. Goes out on
+    // the clinic's own key and registers its wamid for failure tracking.
+    const nudgeBody = `Hi ${apt.customer_name || 'there'}, one small tip for your ${apt.service || 'appointment'} at ${clinic} on ${formatDateStrDisplay(apt.appointment_date)} at ${normalizeTimeStr(apt.appointment_time)}: tap below to add it to your calendar, and your phone will remind you automatically.`;
+    const { getCalendarCTAButtons } = require('../ai/whatsapp-interactive');
+    const sent = await sendWhatsAppInteractive(apt.customer_phone, getCalendarCTAButtons(ref, icsUrl, nudgeBody), await resolveD360ApiKey(apt.client_id), { kind: 'calendar nudge', clientId: apt.client_id });
     if (sent) {
       await db.supabase.from('appointments').update({ cal_nudge_sent: true }).eq('id', apt.id);
       sentCount++;
