@@ -7,7 +7,7 @@
 const stateStore = new Map();
 const TTL_MS = 60 * 60 * 1000;
 
-const { getNowSG } = require('../utils/date-helpers');
+const { getNowSG, formatBookingDateTime } = require('../utils/date-helpers');
 
 // ─── Persistence (v2.2.0) ─────────────────────────────────────────
 // In-memory state wipes on every deploy/restart — proven in prod when a
@@ -110,6 +110,38 @@ const FOLLOW_UP_MESSAGES = {
   [FOLLOW_UP_STAGES.SECOND_REMINDER]: "I don't want you to miss out on your preferred slot! Reply whenever you're ready, or I can help you find the best availability 📅",
   [FOLLOW_UP_STAGES.FINAL_REMINDER]: "No worries if you're busy! I'll be here when you're ready. Just send a message and I'll pick up where we left off 👋",
 };
+
+// v2.5.38 (Ash UVT, Dec 7): a stall mid-EDIT of an existing confirmed
+// booking is not a cold lead. The new-lead copy above ("still interested in
+// booking?") fired on an abandoned RESCHEDULE edit and never mentioned the
+// held slot. When the stalled record carries editBookingId (set by
+// startEditBookingFlow; setState merges, so it survives every state
+// transition of the edit), send slot-aware copy instead: name the held
+// booking, state that nothing has changed, and (final stage) invite
+// RESCHEDULE/CANCEL so an unwanted slot gets freed for someone else.
+const EDIT_FOLLOW_UP_MESSAGES = {
+  [FOLLOW_UP_STAGES.FIRST_REMINDER]: ({ svcText, when }) =>
+    `Still there? You were changing ${svcText} on ${when}, but nothing has been changed yet. Reply to continue the change, or ignore this and your booking stays exactly as it is.`,
+  [FOLLOW_UP_STAGES.SECOND_REMINDER]: ({ svcTextCap, when }) =>
+    `${svcTextCap} on ${when} is still booked as originally confirmed, since the change you started was not completed. Reply to finish it, or do nothing and we will see you as planned 😊`,
+  [FOLLOW_UP_STAGES.FINAL_REMINDER]: ({ svcText, when }) =>
+    `Leaving ${svcText} on ${when} exactly as booked 👍 If you need to move it or free up the slot for someone else later, just reply RESCHEDULE or CANCEL anytime.`,
+};
+
+function buildEditFollowUpMessage(record, stage) {
+  const fn = EDIT_FOLLOW_UP_MESSAGES[stage];
+  if (!fn) return null;
+  const orig = record?.data?.editOriginal || {};
+  const svc = orig.service || record?.data?.treatment || '';
+  const svcText = svc ? `your ${svc} appointment` : 'your appointment';
+  const svcTextCap = svcText.charAt(0).toUpperCase() + svcText.slice(1);
+  let when = 'the original date and time';
+  try {
+    const formatted = formatBookingDateTime(orig.date, orig.time);
+    if (formatted) when = formatted;
+  } catch (e) { /* keep the generic fallback */ }
+  return fn({ svcText, svcTextCap, when });
+}
 
 function normalizePhone(phone) { return (phone || '').replace(/\D/g, ''); }
 
@@ -231,7 +263,8 @@ function getStalledConversations() {
         stalled.push({
           phone,
           stage: nextStage,
-          message: FOLLOW_UP_MESSAGES[nextStage],
+          // v2.5.38: edit stalls get slot-aware copy; new-lead stalls unchanged
+          message: (record.data?.editBookingId ? buildEditFollowUpMessage(record, nextStage) : null) || FOLLOW_UP_MESSAGES[nextStage],
           state: record.state
         });
       }
@@ -675,6 +708,7 @@ module.exports = {
   FOLLOW_UP_STAGES, FOLLOW_UP_MESSAGES, FOLLOW_UP_DELAYS_MS,
   addSelectedTreatment, clearSelectedTreatments,
   getStalledConversations, markFollowUpSent,
+  _stateStore: stateStore, // v2.5.38: harness hook (same pattern as delivery-monitor _rings)
   extractBookingFields, extractTreatmentName, extractAllTreatments,
   isConfirmation, isDenial, isAgreement, parseDatePhrase, parseTimePhrase,
   parseSmartConfirmation, normalizeTreatmentNames
