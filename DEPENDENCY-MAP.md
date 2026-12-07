@@ -282,3 +282,15 @@ A-1 ✓ v2.5.25 · A-2 ✓ v2.5.24 · A-3 ✓ v2.5.25 · A-4 ✓ v2.5.26 (migrat
 | Nudge as CTA card | jobs/reminders.js + ai/whatsapp-interactive.js | The 24h no-tap nudge showed the raw Render backend URL (Ash: unprofessional). Now resends the same Add-to-Calendar CTA button card as the approval flow, with nudge copy as the body; getCalendarCTAButtons gains an optional bodyText param |
 
 **Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new patient-facing surfaces beyond the STEP 0b deterministic reply.
+
+## v2.5.38 — booking-aware edit-stall follow-ups
+
+**Date:** 2026-12-07
+**Harness:** T104
+
+| Change | File | What |
+|---|---|---|
+| Edit-stall follow-up copy | ai/conversation-state.js | A stall mid-edit of an existing confirmed booking (record carries editBookingId, which survives every state transition via setState merge) now gets slot-aware copy naming the held appointment ("nothing has been changed yet" / "still booked as originally confirmed" / "Leaving ... exactly as booked, reply RESCHEDULE or CANCEL to free the slot for someone else") instead of the new-lead copy. Ash UVT finding: an abandoned RESCHEDULE edit drew "still interested in booking?" nudges. Cadence (5/15/30 min) and new-lead copy both unchanged |
+| Test hook | ai/conversation-state.js | `_stateStore` export for the harness (same pattern as delivery-monitor `_rings`) |
+
+**Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new surfaces.
