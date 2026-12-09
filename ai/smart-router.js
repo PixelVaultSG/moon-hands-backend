@@ -2351,6 +2351,34 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
       // User tapped Edit and chose what to change
       const editChoice = message.toLowerCase().trim();
       const editData = currentState.data;
+
+      // v2.5.39 (Ash UVT): the +5/+15 edit-stall follow-ups now ASK the
+      // patient "continue the change or keep your booking as it is?" — a
+      // keep-style reply must EXIT the edit cleanly (the booking was never
+      // touched), not loop the edit menu. Guarded so a real edit instruction
+      // containing "keep" ("keep the date but change the time") still falls
+      // through to the edit branches. ("yes"/"continue" also fall through —
+      // re-showing the menu IS continuing. Bare "no" and cancel-words are
+      // already handled by the global exits above.)
+      const wantsKeep = /\bkeep\b|\bas it is\b|\bunchanged\b|\bno changes?\b/.test(editChoice)
+        && !/\bbut\b|\bchange (the|my|to)\b|\bmove\b|\bshift\b|\bswap\b/.test(editChoice);
+      if (wantsKeep) {
+        resetIdle(patientPhone);
+        const origK = editData.editOriginal || {};
+        const svcK = origK.service || editData.treatment || '';
+        let whenK = '';
+        try {
+          const { formatBookingDateTime } = require('../utils/date-helpers');
+          whenK = formatBookingDateTime(origK.date, origK.time) || '';
+        } catch (e) { /* generic text */ }
+        return {
+          text: `No problem! ${svcK ? `Your ${svcK} appointment` : 'Your booking'}${whenK ? ` on ${whenK}` : ''} stays exactly as booked 👍 If you change your mind later, just reply RESCHEDULE.`,
+          source: 'hardcoded',
+          intents: ['edit_abandoned'],
+          cost_saved: 1,
+          latency_ms: Date.now() - startTime
+        };
+      }
       
       if (editChoice.includes('date') || editChoice === 'edit_date') {
         setState(patientPhone, BOOKING_STATES.AWAITING_DATE, { ...editData, date: undefined, time: undefined });

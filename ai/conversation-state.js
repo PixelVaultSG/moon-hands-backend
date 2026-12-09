@@ -119,13 +119,18 @@ const FOLLOW_UP_MESSAGES = {
 // transition of the edit), send slot-aware copy instead: name the held
 // booking, state that nothing has changed, and (final stage) invite
 // RESCHEDULE/CANCEL so an unwanted slot gets freed for someone else.
+// v2.5.39 (Ash, Dec 10 UVT pass): copy revised to Ash's texts — +5 names
+// the patient and the held slot, then asks outright "continue the change
+// or keep your booking as it is?" (the EDITING_BOOKING case in
+// smart-router.js now answers a keep-style reply by exiting the edit);
+// +15 is a single keep-question; +30 drops the "free up the slot" angle.
 const EDIT_FOLLOW_UP_MESSAGES = {
-  [FOLLOW_UP_STAGES.FIRST_REMINDER]: ({ svcText, when }) =>
-    `Still there? You were changing ${svcText} on ${when}, but nothing has been changed yet. Reply to continue the change, or ignore this and your booking stays exactly as it is.`,
-  [FOLLOW_UP_STAGES.SECOND_REMINDER]: ({ svcTextCap, when }) =>
-    `${svcTextCap} on ${when} is still booked as originally confirmed, since the change you started was not completed. Reply to finish it, or do nothing and we will see you as planned 😊`,
+  [FOLLOW_UP_STAGES.FIRST_REMINDER]: ({ firstName, svcText, when }) =>
+    `Hi ${firstName}, you were going to make some changes to ${svcText} on ${when}. Nothing has been changed yet. Would you like to continue the change or keep your booking as it is?`,
+  [FOLLOW_UP_STAGES.SECOND_REMINDER]: () =>
+    `May we keep your booking as it is for now?`,
   [FOLLOW_UP_STAGES.FINAL_REMINDER]: ({ svcText, when }) =>
-    `Leaving ${svcText} on ${when} exactly as booked 👍 If you need to move it or free up the slot for someone else later, just reply RESCHEDULE or CANCEL anytime.`,
+    `Leaving ${svcText} on ${when} exactly as booked 👍 If you need to move or cancel it later, just reply RESCHEDULE or CANCEL anytime.`,
 };
 
 function buildEditFollowUpMessage(record, stage) {
@@ -134,13 +139,14 @@ function buildEditFollowUpMessage(record, stage) {
   const orig = record?.data?.editOriginal || {};
   const svc = orig.service || record?.data?.treatment || '';
   const svcText = svc ? `your ${svc} appointment` : 'your appointment';
-  const svcTextCap = svcText.charAt(0).toUpperCase() + svcText.slice(1);
+  const rawName = (record?.data?.name || '').trim();
+  const firstName = rawName ? rawName.split(/\s+/)[0] : 'there';
   let when = 'the original date and time';
   try {
     const formatted = formatBookingDateTime(orig.date, orig.time);
     if (formatted) when = formatted;
   } catch (e) { /* keep the generic fallback */ }
-  return fn({ svcText, svcTextCap, when });
+  return fn({ firstName, svcText, when });
 }
 
 function normalizePhone(phone) { return (phone || '').replace(/\D/g, ''); }

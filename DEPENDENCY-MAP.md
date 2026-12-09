@@ -294,3 +294,11 @@ A-1 ✓ v2.5.25 · A-2 ✓ v2.5.24 · A-3 ✓ v2.5.25 · A-4 ✓ v2.5.26 (migrat
 | Test hook | ai/conversation-state.js | `_stateStore` export for the harness (same pattern as delivery-monitor `_rings`) |
 
 **Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new surfaces.
+
+## v2.5.39 (Dec 10 2026) — Ash's edit-stall copy + keep-exit + 24h reminder wart fix
+- ai/conversation-state.js: EDIT_FOLLOW_UP_MESSAGES rewritten to Ash's UVT texts — +5 names the patient ("Hi {firstName},") and the held slot, then asks "continue the change or keep your booking as it is?"; +15 = "May we keep your booking as it is for now?"; +30 drops the "free up the slot for someone else" angle ("move or cancel it later"). buildEditFollowUpMessage gains firstName (record.data.name, fallback 'there'); svcTextCap dropped.
+- ai/smart-router.js (EDITING_BOOKING): keep-style replies ("keep", "as it is", "no change", "unchanged") now EXIT the edit via resetIdle with a slot-aware "stays exactly as booked" confirmation instead of looping the edit menu. Guarded so "keep the date but change the time" still reaches the edit branches. "yes"/"continue" fall through to the menu (= continue). Bare "no" + cancel-words still handled by the pre-existing global exits. No DB, no version consts.
+- jobs/reminders.js: free-form 24h reminder now formats date + time (formatDateStrDisplay + normalizeTimeStr) — patients were shown raw "Date: 2026-12-08" / "Time: 12:00:00". Template and 1h paths were already formatted; no behavior change outside copy.
+- Follow-up cadence (5/15/30 min) and new-lead copy UNCHANGED. In-edit "cancel" still exits the edit only (never cancels the booking).
+
+**Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14).
