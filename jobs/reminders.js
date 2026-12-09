@@ -229,11 +229,14 @@ async function send24hReminders() {
   const clinicName24 = Object.fromEntries((clinics24 || []).map(c => [c.id, c.name]));
 
   for (const apt of appointments) {
+    // v2.5.39: format date + time — patients were shown raw
+    // "Date: 2026-12-08" / "Time: 12:00:00" (template + 1h paths were
+    // already formatted).
     const message = REMINDER_MESSAGES['24h'](
       apt.customer_name,
       apt.service,
-      apt.appointment_date,
-      apt.appointment_time
+      formatDateStrDisplay(apt.appointment_date),
+      normalizeTimeStr(apt.appointment_time)
     );
 
     const sent = await sendReminderSmart(
