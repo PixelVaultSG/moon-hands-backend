@@ -124,11 +124,18 @@ const FOLLOW_UP_MESSAGES = {
 // or keep your booking as it is?" (the EDITING_BOOKING case in
 // smart-router.js now answers a keep-style reply by exiting the edit);
 // +15 is a single keep-question; +30 drops the "free up the slot" angle.
+// v2.5.40 (Ash, Dec 12): Ash retracted his +5/+15 drafts and asked for
+// internally-reviewed final copy. Rules baked in: no em dashes in
+// patient-facing text (standing Ash directive); every reply the copy
+// invites must route deterministically. KEEP exits the edit (v2.5.39
+// branch), the four named options (date/time/treatment/details) hit real
+// edit branches, CHANGE re-shows the menu, and silence defaults to keep
+// (the +30 message then confirms the untouched booking).
 const EDIT_FOLLOW_UP_MESSAGES = {
   [FOLLOW_UP_STAGES.FIRST_REMINDER]: ({ firstName, svcText, when }) =>
-    `Hi ${firstName}, you were going to make some changes to ${svcText} on ${when}. Nothing has been changed yet. Would you like to continue the change or keep your booking as it is?`,
-  [FOLLOW_UP_STAGES.SECOND_REMINDER]: () =>
-    `May we keep your booking as it is for now?`,
+    `Hi ${firstName}, you were partway through changing ${svcText} on ${when}. Nothing has been changed yet. Reply KEEP to leave it as it is, or tell me what you'd like to change (date, time, treatment, or your details).`,
+  [FOLLOW_UP_STAGES.SECOND_REMINDER]: ({ firstName, svcTextCap, when }) =>
+    `Hi ${firstName}, no rush. ${svcTextCap} on ${when} is still booked exactly as it is. No reply needed to keep it. If you'd still like to make that change, just reply CHANGE and I'll bring the options back 😊`,
   [FOLLOW_UP_STAGES.FINAL_REMINDER]: ({ svcText, when }) =>
     `Leaving ${svcText} on ${when} exactly as booked 👍 If you need to move or cancel it later, just reply RESCHEDULE or CANCEL anytime.`,
 };
@@ -139,6 +146,7 @@ function buildEditFollowUpMessage(record, stage) {
   const orig = record?.data?.editOriginal || {};
   const svc = orig.service || record?.data?.treatment || '';
   const svcText = svc ? `your ${svc} appointment` : 'your appointment';
+  const svcTextCap = svcText.charAt(0).toUpperCase() + svcText.slice(1);
   const rawName = (record?.data?.name || '').trim();
   const firstName = rawName ? rawName.split(/\s+/)[0] : 'there';
   let when = 'the original date and time';
@@ -146,7 +154,7 @@ function buildEditFollowUpMessage(record, stage) {
     const formatted = formatBookingDateTime(orig.date, orig.time);
     if (formatted) when = formatted;
   } catch (e) { /* keep the generic fallback */ }
-  return fn({ firstName, svcText, when });
+  return fn({ firstName, svcText, svcTextCap, when });
 }
 
 function normalizePhone(phone) { return (phone || '').replace(/\D/g, ''); }
