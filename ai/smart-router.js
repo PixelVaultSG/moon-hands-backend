@@ -2353,16 +2353,23 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
       const editData = currentState.data;
 
       // v2.5.39 (Ash UVT): the +5/+15 edit-stall follow-ups now ASK the
-      // patient "continue the change or keep your booking as it is?" — a
+      // patient to continue the change or keep the booking as it is, so a
       // keep-style reply must EXIT the edit cleanly (the booking was never
       // touched), not loop the edit menu. Guarded so a real edit instruction
       // containing "keep" ("keep the date but change the time") still falls
-      // through to the edit branches. ("yes"/"continue" also fall through —
-      // re-showing the menu IS continuing. Bare "no" and cancel-words are
+      // through to the edit branches. (yes/continue also fall through;
+      // re-showing the menu IS continuing. Bare no and cancel-words are
       // already handled by the global exits above.)
       const wantsKeep = /\bkeep\b|\bas it is\b|\bunchanged\b|\bno changes?\b/.test(editChoice)
         && !/\bbut\b|\bchange (the|my|to)\b|\bmove\b|\bshift\b|\bswap\b/.test(editChoice);
-      if (wantsKeep) {
+      // v2.5.40 (Ash-approved): the +15 nudge says no reply is needed to
+      // keep it, so a bare acknowledgment (yes, ok, thumbs-up) sent right after
+      // it means KEEP, not "show the edit menu again". Gated on the +15
+      // stage (followUpStage 2) because after the +5 question a bare "yes"
+      // is genuinely ambiguous and the menu re-show IS the safe continue.
+      const bareAck = /^(yes|yeah|yep|ya|ok|okay|sure|alright|fine|noted|👍|👌|👍🏻)[.!\s]*$/i.test(message.trim());
+      const lastNudgeWasKeepQ = (currentState.followUpStage || 0) === 2;
+      if (wantsKeep || (bareAck && lastNudgeWasKeepQ)) {
         resetIdle(patientPhone);
         const origK = editData.editOriginal || {};
         const svcK = origK.service || editData.treatment || '';

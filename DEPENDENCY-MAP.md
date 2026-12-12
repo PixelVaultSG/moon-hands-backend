@@ -302,3 +302,10 @@ A-1 ✓ v2.5.25 · A-2 ✓ v2.5.24 · A-3 ✓ v2.5.25 · A-4 ✓ v2.5.26 (migrat
 - Follow-up cadence (5/15/30 min) and new-lead copy UNCHANGED. In-edit "cancel" still exits the edit only (never cancels the booking).
 
 **Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14).
+
+## v2.5.40 (Dec 12 2026) — refined edit-stall +5/+15 copy + ack-means-keep
+- ai/conversation-state.js: +5/+15 edit-stall texts replaced with internally-reviewed final copy (Ash retracted his Dec 10 drafts). +5: "partway through changing … Reply KEEP to leave it as it is, or tell me what you'd like to change (date, time, treatment, or your details)" — every invited reply routes deterministically. +15: "still booked exactly as it is. No reply needed to keep it … reply CHANGE" — silence defaults to keep. Em dashes banned from patient-facing copy (standing Ash directive, Dec 12 2026). svcTextCap re-added to buildEditFollowUpMessage ctx (used by +15). +30 text UNCHANGED.
+- ai/smart-router.js (EDITING_BOOKING): a bare acknowledgment (yes/yeah/ok/okay/sure/alright/fine/noted/👍/👌) now EXITS the edit as keep when the last follow-up sent was the +15 stage (followUpStage === 2). After +5 (stage 1) a bare "yes" stays ambiguous → edit menu (= continue). v2.5.39 keep-words branch and guard unchanged.
+- Cadence (5/15/30 min), new-lead copy, +30 text, interactive census, BOOKING_STATES all UNCHANGED.
+
+**Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14).
