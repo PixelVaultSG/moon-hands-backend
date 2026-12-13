@@ -119,6 +119,7 @@ async function handleHelp(ctx) {
     '',
     '\ud83d\udcca REPORTS',
     '/usage <clinic> \u2014 Today\'s usage',
+    '/costs - per-clinic cost and margin report (MTD)',
     '',
     '\ud83d\udee1\ufe0f SECURITY',
     '/security \u2014 Security dashboard',
@@ -658,6 +659,73 @@ async function handleUsage(ctx, providedSlug = null) {
   await ctx.reply(lines.join('\n'));
 }
 
+// ─── COST & MARGIN REPORT (Moon Hands admin eyes only) ───────────
+// v2.5.41 (Ash): per-clinic unit economics, month-to-date. Sources:
+// daily_usage (WhatsApp replies + tracked AI cost), reminder-template
+// flags on appointments, plan rate card via utils/cost-model. NEVER
+// expose to clinic staff; this is our COGS and margin.
+async function handleCosts(ctx) {
+  try {
+    const { RATES, computeClinicCost } = require('../../utils/cost-model');
+    const today = require('../../utils/date-helpers').getTodaySG();
+    const monthStart = `${today.slice(0, 7)}-01`;
+    const monthLabel = today.slice(0, 7);
+
+    const clients = (await db.getAllClients()).filter(c => c.active !== false);
+    const { data: usageRows, error: usageErr } = await db.supabase
+      .from('daily_usage')
+      .select('client_id, whatsapp_messages, ai_messages, hardcoded_messages, cost')
+      .gte('date', monthStart);
+    if (usageErr) throw new Error(usageErr.message);
+    const { data: appts, error: apptErr } = await db.supabase
+      .from('appointments')
+      .select('client_id, reminder_24h_sent, reminder_1h_sent, followup_48h_sent')
+      .gte('appointment_date', monthStart);
+    if (apptErr) throw new Error(apptErr.message);
+
+    const usageByClient = {};
+    for (const r of usageRows || []) {
+      const u = usageByClient[r.client_id] || (usageByClient[r.client_id] = { wa: 0, ai: 0, hc: 0, cost: 0 });
+      u.wa += r.whatsapp_messages || 0;
+      u.ai += r.ai_messages || 0;
+      u.hc += r.hardcoded_messages || 0;
+      u.cost += Number(r.cost) || 0;
+    }
+    const templatesByClient = {};
+    for (const a of appts || []) {
+      const n = (a.reminder_24h_sent ? 1 : 0) + (a.reminder_1h_sent ? 1 : 0) + (a.followup_48h_sent ? 1 : 0);
+      templatesByClient[a.client_id] = (templatesByClient[a.client_id] || 0) + n;
+    }
+
+    const lines = [`💰 Cost report, MTD ${monthLabel} (S$)`, ''];
+    let totRev = 0; let totCost = 0;
+    for (const c of clients) {
+      const u = usageByClient[c.id] || { wa: 0, ai: 0, hc: 0, cost: 0 };
+      const k = computeClinicCost({
+        plan: c.plan || 'basic',
+        numbers: 1,
+        serviceMessages: u.wa,
+        utilityTemplates: templatesByClient[c.id] || 0,
+        aiCostUsd: u.cost,
+      });
+      totRev += k.revenueSgd; totCost += k.totalSgd;
+      lines.push(
+        `🏥 ${c.name} (${c.plan || 'basic'})`,
+        `   Revenue S$${k.revenueSgd} | cost S$${k.totalSgd.toFixed(0)} | profit S$${k.profitSgd.toFixed(0)} (${k.marginPct}%)`,
+        `   BSP S$${k.bspSgd.toFixed(0)} + WhatsApp S$${(k.waServiceSgd + k.waUtilitySgd).toFixed(2)} + AI S$${k.aiSgd.toFixed(2)}`,
+        `   ${u.wa} replies (${u.ai} AI / ${u.hc} template) + ${templatesByClient[c.id] || 0} reminder templates`,
+        ''
+      );
+    }
+    lines.push(`Portfolio: revenue S$${totRev} | cost S$${totCost.toFixed(0)} | profit S$${(totRev - totCost).toFixed(0)}`);
+    lines.push(`Rates: BSP EUR${RATES.BSP_EUR_PER_NUMBER}/number, utility US$${RATES.META_UTILITY_USD}/msg, service free ${RATES.SERVICE_FREE_PER_NUMBER}/number/mo, FX ${RATES.EUR_SGD}/${RATES.USD_SGD}`);
+    await ctx.reply(lines.join('\n'));
+  } catch (err) {
+    console.error('[COSTS] report failed:', err.message);
+    await ctx.reply(`⚠️ Cost report failed: ${err.message}`);
+  }
+}
+
 async function handleHealth(ctx) {
   const checks = await db.getRecentHealthChecks(24);
   if (!checks.length) {
@@ -1067,6 +1135,7 @@ module.exports = {
   handlePause,
   handleResume,
   handleUsage,
+  handleCosts,
   handleHealth,
   handleSecurity,
   handleThreats,

@@ -309,3 +309,10 @@ A-1 ✓ v2.5.25 · A-2 ✓ v2.5.24 · A-3 ✓ v2.5.25 · A-4 ✓ v2.5.26 (migrat
 - Cadence (5/15/30 min), new-lead copy, +30 text, interactive census, BOOKING_STATES all UNCHANGED.
 
 **Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14).
+
+## v2.5.41 (Dec 13 2026) — per-clinic cost + margin monitoring (/costs)
+- utils/cost-model.js NEW: rate card (360dialog EUR49/number/mo; Meta SG utility US$0.0160/msg; service in-window free to 1,000/number/mo then utility rate; FX EUR_SGD 1.43, USD_SGD 1.30) + computeClinicCost pure function. Tier revenue (S$347/S$547) single-sourced from middleware/plan-limits PLAN_CONFIGS.
+- telegram/commands/index.js: handleCosts, admin-only via adminCmd. Per-clinic MTD revenue / cost / profit / margin plus portfolio rollup. Sources: daily_usage (WhatsApp replies + AI cost estimate), appointment reminder flags (utility template counts), 1 WABA number per client row (multi-number Premium rollup is per client row today). /help line added. Never exposed to clinic staff (same rule as the /usage internal split).
+- telegram/bot.js: /costs registered. No patient-facing changes. No schema changes.
+
+**Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14).
