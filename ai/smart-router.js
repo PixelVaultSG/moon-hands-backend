@@ -1527,26 +1527,80 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
     return { text: null, source: 'openai', intents: ['cancel_request'], cost_saved: 0, latency_ms: Date.now() - startTime };
   }
 
-  // Check if user wants to cancel the booking flow — includes natural
-  // refusals ("I don't want to book anything") not just the word "cancel"
+  // Check if user wants to cancel the booking flow. Includes natural
+  // refusals ("I don't want to book anything") not just the word "cancel".
   const cancelWords = ['cancel', 'never mind', 'nevermind', 'stop', 'forget it', 'go back',
     "don't want to book", "dont want to book", "do not want to book", "don't want this",
     "don't want anymore", "do not want this", 'not interested', 'changed my mind',
     'no thanks', 'no thank you', 'forget about it', 'not anymore', 'leave it'];
+
+  // v2.5.42 (Ash UVT failure, 13 Dec): the +5/+15 edit-stall nudges fire
+  // from ANY state inside an edit because editBookingId survives setState
+  // merges (after tapping "Change Time" the patient sits in AWAITING_TIME,
+  // not EDITING_BOOKING). Exits and keep-handling must therefore be
+  // edit-aware everywhere, not just at the edit menu. Without this,
+  // "KEEP" in AWAITING_TIME drew "Sorry, I didn't catch the time" (live
+  // UVT failure) and a bare "no" mid-edit replied "I've stopped that
+  // booking", wrongly implying the appointment itself was cancelled.
+  const editExitOrig = currentState.data && currentState.data.editBookingId
+    ? (currentState.data.editOriginal || {}) : null;
+  const editExitText = (inviteCancel) => {
+    const d = currentState.data || {};
+    const svcE = editExitOrig.service || d.treatment || '';
+    let whenE = '';
+    try {
+      const { formatBookingDateTime } = require('../utils/date-helpers');
+      whenE = formatBookingDateTime(editExitOrig.date || d.date, editExitOrig.time || d.time) || '';
+    } catch (e) { /* fall back to generic text */ }
+    const what = svcE ? `Your ${svcE} appointment` : 'Your booking';
+    const where = whenE ? ` on ${whenE}` : '';
+    return inviteCancel
+      ? `No change made. ${what}${where} stays exactly as booked 👍 If you meant to cancel that appointment, just reply CANCEL.`
+      : `No problem! ${what}${where} stays exactly as booked 👍 If you change your mind later, just reply RESCHEDULE.`;
+  };
+
   if (cancelWords.some(w => message.toLowerCase().includes(w))) {
     resetIdle(patientPhone);
+    if (editExitOrig) {
+      return { text: editExitText(true), source: 'hardcoded', intents: ['edit_abandoned'], cost_saved: 1, latency_ms: Date.now() - startTime };
+    }
     return { text: "No problem! Let me know if you need anything else.", source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
   }
 
-  // Bare denial mid-flow ("no", "nope", "nah") also exits — EXCEPT where "no"
-  // carries specific meaning: AWAITING_CONFIRMATION (no → edit menu) and
-  // BOOKING_OFFERED (own denial handling). A denial carrying new booking
-  // details ("no, not Friday, Saturday") keeps the flow alive.
+  // Bare denial mid-flow ("no", "nope", "nah") also exits, EXCEPT where
+  // "no" carries specific meaning: AWAITING_CONFIRMATION (no goes to the
+  // edit menu) and BOOKING_OFFERED (own denial handling). A denial
+  // carrying new booking details ("no, not Friday, Saturday") keeps the
+  // flow alive. v2.5.42: mid-edit denials use the slot-aware exit so the
+  // patient hears their appointment is untouched.
   if (isDenial(message) && !fields.date && !fields.time &&
       currentState.state !== BOOKING_STATES.AWAITING_CONFIRMATION &&
       currentState.state !== BOOKING_STATES.BOOKING_OFFERED) {
     resetIdle(patientPhone);
+    if (editExitOrig) {
+      return { text: editExitText(false), source: 'hardcoded', intents: ['edit_abandoned'], cost_saved: 1, latency_ms: Date.now() - startTime };
+    }
     return { text: "No problem, I've stopped that booking. If you'd like anything else, just say so.", source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
+  }
+
+  // v2.5.42 keep-guard: the +5/+15 edit-stall nudges invite KEEP from
+  // whatever state the edit is parked in, so honor keep-words and the
+  // post-+15 bare ack here, across all edit states EXCEPT
+  // AWAITING_CONFIRMATION and BOOKING_OFFERED (there "yes" confirms the
+  // edited booking and the existing no handling owns the semantics).
+  // Guarded so a real edit instruction containing "keep" ("keep the date
+  // but change the time") still falls through to the state handler.
+  if (editExitOrig &&
+      currentState.state !== BOOKING_STATES.AWAITING_CONFIRMATION &&
+      currentState.state !== BOOKING_STATES.BOOKING_OFFERED) {
+    const keepLower = message.toLowerCase();
+    const keepWords = /\bkeep\b|\bas it is\b|\bunchanged\b|\bno changes?\b/.test(keepLower)
+      && !/\bbut\b|\bchange (the|my|to)\b|\bmove\b|\bshift\b|\bswap\b/.test(keepLower);
+    const bareAckEdit = /^(yes|yeah|yep|ya|ok|okay|sure|alright|fine|noted|👍|👌|👍🏻)[.!\s]*$/i.test(message.trim());
+    if (keepWords || (bareAckEdit && (currentState.followUpStage || 0) === 2)) {
+      resetIdle(patientPhone);
+      return { text: editExitText(false), source: 'hardcoded', intents: ['edit_abandoned'], cost_saved: 1, latency_ms: Date.now() - startTime };
+    }
   }
 
   // ── OFF-TOPIC ESCAPE: patient changed the subject mid-flow ───────────
@@ -2352,40 +2406,11 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
       const editChoice = message.toLowerCase().trim();
       const editData = currentState.data;
 
-      // v2.5.39 (Ash UVT): the +5/+15 edit-stall follow-ups now ASK the
-      // patient to continue the change or keep the booking as it is, so a
-      // keep-style reply must EXIT the edit cleanly (the booking was never
-      // touched), not loop the edit menu. Guarded so a real edit instruction
-      // containing "keep" ("keep the date but change the time") still falls
-      // through to the edit branches. (yes/continue also fall through;
-      // re-showing the menu IS continuing. Bare no and cancel-words are
-      // already handled by the global exits above.)
-      const wantsKeep = /\bkeep\b|\bas it is\b|\bunchanged\b|\bno changes?\b/.test(editChoice)
-        && !/\bbut\b|\bchange (the|my|to)\b|\bmove\b|\bshift\b|\bswap\b/.test(editChoice);
-      // v2.5.40 (Ash-approved): the +15 nudge says no reply is needed to
-      // keep it, so a bare acknowledgment (yes, ok, thumbs-up) sent right after
-      // it means KEEP, not "show the edit menu again". Gated on the +15
-      // stage (followUpStage 2) because after the +5 question a bare "yes"
-      // is genuinely ambiguous and the menu re-show IS the safe continue.
-      const bareAck = /^(yes|yeah|yep|ya|ok|okay|sure|alright|fine|noted|👍|👌|👍🏻)[.!\s]*$/i.test(message.trim());
-      const lastNudgeWasKeepQ = (currentState.followUpStage || 0) === 2;
-      if (wantsKeep || (bareAck && lastNudgeWasKeepQ)) {
-        resetIdle(patientPhone);
-        const origK = editData.editOriginal || {};
-        const svcK = origK.service || editData.treatment || '';
-        let whenK = '';
-        try {
-          const { formatBookingDateTime } = require('../utils/date-helpers');
-          whenK = formatBookingDateTime(origK.date, origK.time) || '';
-        } catch (e) { /* generic text */ }
-        return {
-          text: `No problem! ${svcK ? `Your ${svcK} appointment` : 'Your booking'}${whenK ? ` on ${whenK}` : ''} stays exactly as booked 👍 If you change your mind later, just reply RESCHEDULE.`,
-          source: 'hardcoded',
-          intents: ['edit_abandoned'],
-          cost_saved: 1,
-          latency_ms: Date.now() - startTime
-        };
-      }
+      // v2.5.42: keep-words and the post-+15 bare ack are handled by the
+      // hoisted edit-aware guard above the switch (they must work from
+      // every edit state, not just this menu state, because tapping
+      // "Change Time"/"Change Date" moves the patient into AWAITING_TIME/
+      // AWAITING_DATE). Keep-style messages never reach the branches below.
       
       if (editChoice.includes('date') || editChoice === 'edit_date') {
         setState(patientPhone, BOOKING_STATES.AWAITING_DATE, { ...editData, date: undefined, time: undefined });
