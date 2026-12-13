@@ -316,3 +316,26 @@ A-1 ✓ v2.5.25 · A-2 ✓ v2.5.24 · A-3 ✓ v2.5.25 · A-4 ✓ v2.5.26 (migrat
 - telegram/bot.js: /costs registered. No patient-facing changes. No schema changes.
 
 **Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14).
+
+## v2.5.42 (Dec 13 2026) — edit-aware exits from every edit state (KEEP UVT fix)
+- ai/smart-router.js: keep-exit hoisted from the EDITING_BOOKING case to a
+  pre-switch guard keyed on data.editBookingId. Live UVT failure (13 Dec):
+  the +5 nudge fired correctly while the patient sat in AWAITING_TIME (after
+  tapping "Change Time"), but the reply "KEEP" was parsed as a time and drew
+  "Sorry, I didn't catch the time". The nudges track editBookingId across
+  setState merges; the exit now does too.
+- Same guard covers AWAITING_DATE / AWAITING_TIME / SELECTING_CATEGORY /
+  AWAITING_NAMEPHONE and every other edit sub-state. EXCLUDED:
+  AWAITING_CONFIRMATION (a bare "yes" there confirms the edited booking;
+  existing no handling owns the semantics) and BOOKING_OFFERED.
+- Mid-edit exits are now slot-aware: bare "no" mid-edit replies
+  "Your {service} appointment on {when} stays exactly as booked" instead of
+  the generic "I've stopped that booking" (which wrongly implied the
+  appointment was cancelled). "cancel" mid-edit exits with the same
+  slot-aware text plus a pointer: "If you meant to cancel that appointment,
+  just reply CANCEL." Non-edit flows unchanged (generic texts kept).
+- Keep-word guard ("keep the date but change the time" still edits) and the
+  post-+15 bare-ack rule (followUpStage === 2) UNCHANGED, now applied
+  across all edit states. Cadence, copy, census unchanged.
+
+**Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14).
