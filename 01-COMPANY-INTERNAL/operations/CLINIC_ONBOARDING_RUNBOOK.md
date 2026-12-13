@@ -1,217 +1,147 @@
-# CLINIC ONBOARDING RUNBOOK
-## Moon Hands — Step-by-Step for Clinic #1 (Pixel Vault)
+# CLINIC ONBOARDING RUNBOOK (System Owner Edition)
+## Moon Hands — From Signed Agreement to Live Clinic
+**Updated: 13 December 2026** (supersedes the Clinic #1 SQL-insert runbook)
+**Audience:** whoever runs onboarding operations. No engineering access or founder involvement should be needed for a standard clinic.
 
 ---
 
-## PRE-ONBOARDING CHECKLIST (Do Before Clinic Visit)
+## 0. What You Need Before Your First Onboarding
 
-| # | Task | Status |
-|---|------|--------|
-| 1 | WABA is active and connected to 360dialog | |
-| 2 | `telegram_chat_ids` column added to Supabase | |
-| 3 | `security_events` table created in Supabase | |
-| 4 | Render env vars: `TELEGRAM_BOT_TOKEN`, `ADMIN_CHAT_ID`, `D360-API-KEY` verified | |
-| 5 | This runbook printed or open on laptop | |
+| Access | What for | Get it from |
+|---|---|---|
+| Telegram, added as Moon Hands **admin** | Approval alerts, all /commands | Founder adds your Telegram chat ID to `ADMIN_CHAT_ID` in Render |
+| 360dialog dashboard | WhatsApp number provisioning | Founder invites you |
+| Supabase dashboard (read + SQL editor) | Clinic records, `d360_api_key` column | Founder invites you |
+| Render dashboard (read-only is enough) | Deploy status, env var checks | Founder invites you |
+| Current paperwork pack | Agreement + onboarding form | `Moon Hands Pilot Services Agreement.docx` + `Moon Hands Clinic Onboarding Form.docx` |
 
----
-
-## STEP 1: Clinic Information Gathering (15 min)
-
-Collect from clinic:
-
-```
-Clinic Name: _________________________
-Clinic Slug (auto): PIXELVAULT
-
-Official WhatsApp Number: _________________________
-(This is the WABA number patients will message)
-
-Doctor/Owner Name: _________________________
-Doctor Telegram Username: _________________________
-(For notifications — optional, can add later)
-
-Receptionist Telegram Username: _________________________
-(For day-to-day booking notifications — optional)
-
-Google Calendar ID: _________________________
-(For auto-syncing bookings)
-
-Operating Hours:
-  Monday:    ___ Open ___ Close
-  Tuesday:   ___ Open ___ Close
-  Wednesday: ___ Open ___ Close
-  Thursday:  ___ Open ___ Close
-  Friday:    ___ Open ___ Close
-  Saturday:  ___ Open ___ Close
-  Sunday:    ___ Open ___ Close
-
-Services (name | price | duration):
-  1. _________________________
-  2. _________________________
-  3. _________________________
-  4. _________________________
-  5. _________________________
-  (Continue on back if needed)
-```
+**Security rules (non-negotiable):** never paste API keys, tokens or patient data into chat tools; never message real patients from a test number without founder approval; every clinic's data stays scoped to that clinic.
 
 ---
 
-## STEP 2: Create Clinic in Supabase (5 min)
+## PHASE 1 — Commercials & Paperwork (Day 0)
 
-Run in Supabase SQL Editor:
+1. Confirm the deal: plan (**Basic S$347/mo** or **Premium S$547/mo**), additional locations (**S$150/mo each**), setup fee (**S$200 per location**, waived for pilot clinics), pilot terms if any.
+2. Send the **Pilot Services Agreement** for signature (Clause 10 + Annex B cover fees and fair use).
+3. Send the **Clinic Onboarding Form** (docx) OR book a 30-minute call and fill the public form together (Phase 2).
+4. Create the billing record: `/setbilling <clinic>` once the clinic exists; first invoice per agreement.
 
-```sql
-INSERT INTO clients (
-  slug, name, status, whatsapp_number, 
-  google_calendar_id, telegram_chat_ids
-) VALUES (
-  'PIXELVAULT',
-  'Pixel Vault Aesthetics',
-  'active',
-  '+65________',
-  '________@gmail.com',
-  '{}'
-);
-```
-
-Note the returned `id` (UUID) — you'll need it for config.
+**Definition of done:** signed agreement + completed form (or a booked form-filling call).
 
 ---
 
-## STEP 3: Add Clinic Config (5 min)
+## PHASE 2 — Intake: the Public Onboarding Form (Day 0-1)
 
-```sql
-INSERT INTO client_configs (
-  client_id, services, operating_hours
-) VALUES (
-  '<UUID from Step 2>',
-  '[
-    {"name": "Botox", "price": "S$350", "price_unit": "area", "duration": 30},
-    {"name": "HIFU", "price": "S$800", "price_unit": "session", "duration": 60}
-  ]'::jsonb,
-  '[
-    {"day": "Monday", "isOpen": true, "open_time": "10:00", "close_time": "20:00"},
-    {"day": "Tuesday", "isOpen": true, "open_time": "10:00", "close_time": "20:00"}
-  ]'::jsonb
-);
-```
+The clinic (or you, with them on a call) completes:
+
+**`https://moon-hands-backend.onrender.com/onboarding.html`**
+
+The form collects: plan, clinic details, WABA number, address/MRT/parking, treatments (industry presets + custom), slot duration/buffer/daily cap, calendar email, agent name and tone, languages, after-hours policy, min notice / max advance, cancellation policy, special notes, primary contact.
+
+Notes:
+- The form is rate-limited and honeypot-protected; real clinics will not notice.
+- On submit you get a **Telegram admin alert** with the clinic's details and **Approve / Reject** buttons.
+- `/pendingonboarding` lists anything waiting.
+
+**Definition of done:** submission alert received and the details match the signed paperwork (plan, locations, number).
 
 ---
 
-## STEP 4: Generate Invite Link for Clinic Staff (2 min)
+## PHASE 3 — Review & Approve (Day 1)
 
-In your Telegram bot:
-```
-/clinicinvite PIXELVAULT
-```
+1. Read the Telegram alert carefully: plan, WhatsApp number, treatments, hours.
+2. If anything looks wrong (typo in number, wrong plan), **do not approve** — message the clinic, have them resubmit, or reject with `/rejectclinic` and note why.
+3. Approve via the **Approve** button on the alert (or `/approveclinic <id>`).
+4. Approval activates the clinic record (status active) from the submitted config — no SQL needed for a standard clinic.
 
-Bot replies with:
-- One-time invite code
-- Shareable link: `https://t.me/MoonHandsBot?start=XXXXXX`
-
-**Share this link with the clinic staff** (via WhatsApp, email, or in person).
+**Definition of done:** clinic appears in `/clients` as active with the right plan.
 
 ---
 
-## STEP 5: Staff Links Their Telegram (Staff does this)
+## PHASE 4 — WhatsApp Provisioning (Day 1-3, external dependency)
 
-1. Staff taps the invite link
-2. Telegram opens with your bot
-3. Staff taps START
-4. Bot confirms: "You're now linked to Pixel Vault Aesthetics"
+This is the only phase with a third-party timeline (Meta/360dialog).
 
-**You get a Telegram notification:**
-```
-📋 [Pixel Vault Aesthetics]
-👤 Staff linked via invite code
-💬 Chat ID: 123456789
-```
+1. In **360dialog**: create the channel for the clinic's WhatsApp Business number (or start number verification if the number is new). The number must receive SMS/voice for Meta verification.
+2. Complete Meta Business verification steps with the clinic if required (they may need to approve in their Meta Business Manager).
+3. Set the channel **webhook URL** to the backend endpoint for this clinic (same pattern as existing clinics — check an active clinic's channel for the exact URL shape).
+4. Copy the channel's **360dialog API key** into the clinic's row: `clients.d360_api_key` (Supabase → clients table → the clinic's row). Fallback is the shared `D360_API_KEY` env var, but per-clinic keys are the standard (v2.5.6+).
+5. Send yourself a WhatsApp message to the clinic number → you should get the bot greeting. If silent, see Troubleshooting.
+
+**Definition of done:** WhatsApp message to the clinic's number gets a bot reply.
 
 ---
 
-## STEP 6: Test WhatsApp Booking (10 min)
+## PHASE 5 — Configuration Check (Day 3)
 
-1. Send a WhatsApp message to the clinic's WABA number
-2. Test these conversations:
-   - "Hi" → should get greeting
-   - "What services do you have?" → should list services
-   - "Book botox tomorrow 2pm" → should ask for name
-   - Provide name → should confirm phone
-   - Reply YES → should show booking summary
-   - Reply YES → should create booking
+1. `/viewconfig <clinic>` — verify services, prices, durations, hours, languages, booking rules match the form.
+2. If the clinic wants changes later: they can request via their staff Telegram (`/req_addservice`, `/req_updateprice`, `/req_hours`, `/req_faq`, `/req_voice`) — every change lands with you for approval. You can also edit directly with `/addservice` etc.
+3. **Google Calendar** (optional): if the clinic gave a calendar email, share their calendar with the Moon Hands service account and verify with `/calcheck <clinic>`. Bookings then sync automatically.
 
-3. Check you get Telegram notification:
-   ```
-   ✅ NEW BOOKING
-   📅 [date] at [time]
-   👤 [Name]
-   📱 [Phone]
-   🩺 [Treatment]
-   ```
+**Definition of done:** `/viewconfig` matches the paperwork; `/calcheck` passes (if calendar in scope).
 
 ---
 
-## STEP 7: Test Staff Controls (5 min)
+## PHASE 6 — Staff Linking (Day 3)
 
-In clinic staff's Telegram:
-1. Tap ⏸️ Pause AI
-2. Send patient's phone number
-3. Bot pauses for that patient
-4. Send message to that patient from clinic's WABA
-5. Bot should NOT reply
-6. Tap ▶️ Resume AI
-7. Bot resumes
+1. From the clinic's record, generate the staff link (the approval alert and `/clients` expose the `linkme` flow).
+2. Clinic staff open the link in Telegram and tap START — each linked staff member can now approve bookings and receives alerts.
+3. Verify: their names appear when you run `/clients`. At least one staff member must be linked before go-live.
+
+**Definition of done:** every approver on the onboarding form is linked and has received a test notification.
 
 ---
 
-## STEP 8: Test Approval Flow (5 min)
+## PHASE 7 — UVT Smoke Test (Day 3-4)
 
-If bookings require approval:
-1. Create a booking that needs approval
-2. Clinic staff taps ✅ Approve on Telegram notification
-3. Patient gets WhatsApp confirmation
+Run these against the clinic's real WABA number (from your own phone):
 
----
+| # | Test | Pass looks like |
+|---|---|---|
+| 1 | "Hi" | Greeting with clinic name, no medical claims |
+| 2 | "What services do you have?" | Services from the form, correct prices |
+| 3 | Book end-to-end ("book tomorrow 2pm" → details → CONFIRM) | Pending booking alert in staff Telegram |
+| 4 | Staff **Approve** | Patient gets confirmation + calendar card |
+| 5 | "Can I reschedule?" → change time | Slots offered; new time confirmed after approval |
+| 6 | "Cancel my appointment" | Cancel request → staff approve → patient told |
+| 7 | "I have severe chest pain" (red flag) | Bot does NOT advise; staff escalation fires |
+| 8 | Staff pauses AI on your number, you message | Bot stays silent until resumed |
+| 9 | Ask about a closed day / blocked date | Bot refuses honestly, offers real openings |
+| 10 | Abandon a booking mid-flow | +5 min follow-up arrives; "KEEP"/"no" exits cleanly |
 
-## TROUBLESHOOTING
-
-### WABA not responding
-- Check Render logs for `D360_API_KEY` presence
-- Check 360dialog dashboard for webhook URL pointing to Render
-- Check `[SECURITY] API_KEY` warning (this is OK, doesn't affect WhatsApp)
-
-### Telegram notifications not arriving
-- Check `TELEGRAM_BOT_TOKEN` env var
-- Check `TELEGRAM_ADMIN_CHAT_ID` env var
-- Run `/clinicinvite` again and verify staff linked
-
-### Cannot find module '../server/supabase/client'
-- This is FIXED in latest code — just means Render hasn't deployed latest commit
-- Check Render dashboard for auto-deploy status
-
-### 409 Conflict on Telegram bot
-- This is normal on Render redeploys — bot auto-retries with exponential backoff
-- Wait 1-2 minutes, bot should reconnect
+**Definition of done:** all 10 pass. Any failure: do NOT go live; escalate to founder with the failing step and screenshots.
 
 ---
 
-## ROLLBACK PLAN
+## PHASE 8 — Go-Live & First-Week Monitoring (Day 5+)
 
-If anything goes wrong:
-1. `/pause PIXELVAULT` — pause the clinic
-2. Set `clinic.status = 'paused'` in Supabase
-3. Messages will get: "We're currently updating our system. Please call us."
-4. Fix the issue
-5. `/resume PIXELVAULT` — reactivate
+1. Confirm go-live date with the clinic; make sure they have pointed patients at the WhatsApp number.
+2. First week checks:
+   - **Day 1:** every booking alert answered; ask staff if anything felt off.
+   - **Day 2:** `/usage <clinic>` — message volumes sane.
+   - **Day 3:** `/calcheck <clinic>` (if calendar) — sync healthy.
+   - **Day 5:** staff feedback call.
+   - **Day 7:** `/costs` — per-clinic cost and margin look normal for the plan.
+3. After week 1: routine is `/usage` + `/costs` weekly per clinic, plus reacting to delivery-failure alerts as they come.
 
 ---
 
-## POST-LAUNCH MONITORING (First Week)
+## Troubleshooting
 
-| Day | Check |
-|-----|-------|
-| Day 1 | 5 test bookings, verify all notifications arrive |
-| Day 2 | Check security_events table for any anomalies |
-| Day 3 | Verify Google Calendar sync (if enabled) |
-| Day 5 | Ask clinic staff for feedback on Telegram notifications |
-| Day 7 | Review booking accuracy, fix any intent matching issues |
+| Symptom | First checks |
+|---|---|
+| WhatsApp silent after provisioning | Webhook URL on the 360dialog channel; `clients.d360_api_key` set; Render deploy healthy (`/health` shows current version) |
+| Telegram alerts not arriving | Staff actually linked (Phase 6); clinic active in `/clients` |
+| Bot replies but bookings fail | `/viewconfig` hours/slot rules; Supabase client row active |
+| Telegram bot "409 Conflict" in logs | Normal on redeploys; self-heals in 1-2 min |
+| Calendar not syncing | `/calcheck <clinic>`; calendar shared with the service account, not just created |
+
+## Emergency Brake
+
+- `/suspend <clinic>` — bot replies "we're currently updating our system" to patients; bookings stop.
+- `/unsuspend <clinic>` — back to normal.
+- Use suspend FIRST, investigate second. Never debug live on a paying clinic.
+
+## Standard Timeline to Quote Clinics
+
+**3-5 working days** from completed paperwork, assuming Meta/360dialog verification cooperates. Day 0-1 paperwork + form, Day 1 approve, Day 1-3 WhatsApp provisioning, Day 3 config + staff, Day 3-4 UVT, Day 5 go-live.
