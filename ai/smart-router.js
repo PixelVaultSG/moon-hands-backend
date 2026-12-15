@@ -1899,7 +1899,8 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
         // to sail through here unchallenged.
         try {
           const { validateBookingSlot } = require('./availability-engine');
-          const gate = await validateBookingSlot(clinicConfig.id, data.date, data.time, clinicConfig.config?.appointment_duration_minutes || 60, clinicConfig);
+          // v2.5.43: exclude the booking being edited, its own slot must not block it
+          const gate = await validateBookingSlot(clinicConfig.id, data.date, data.time, clinicConfig.config?.appointment_duration_minutes || 60, clinicConfig, currentState.data?.editBookingId || undefined);
           if (!gate.ok) {
             console.log(`[AWAITING_DATE] slot gate BLOCKED, ${data.date} ${data.time}: ${gate.reason}`);
             return await slotRefusalResponse(clinicConfig, patientPhone, data.date, data.time, existingTreatments, gate, startTime);
@@ -2070,7 +2071,7 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
           // this day, so keep them on it. (Requested time may be after closing,
           // so "later slots after 8pm" would find nothing and wrongly bounce
           // the patient back to date selection.)
-          const sameDay = await getAvailableSlots(clinicConfig.id, date, existingTreatments2, clinicConfig);
+          const sameDay = await getAvailableSlots(clinicConfig.id, date, existingTreatments2, clinicConfig, currentState.data?.editBookingId || undefined);
           if (sameDay.available && sameDay.slots.length > 0) {
             setState(patientPhone, BOOKING_STATES.AWAITING_TIME, { date, treatment: existingTreatment2, treatments: existingTreatments2 });
             const { getTimeSlotButtons } = require('./whatsapp-interactive');
@@ -2115,7 +2116,7 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
       
       try {
         const { getAvailableSlots, findNextAvailableAfter, validateBookingSlot } = require('./availability-engine');
-        const availCheck = await getAvailableSlots(clinicConfig.id, date, existingTreatments2, clinicConfig);
+        const availCheck = await getAvailableSlots(clinicConfig.id, date, existingTreatments2, clinicConfig, currentState.data?.editBookingId || undefined);
 
         // DEFENSIVE: if slot engine says no slots available at all, block the booking
         if (!availCheck || !availCheck.available) {
@@ -2155,7 +2156,8 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
         // v2.4.0 refusal builder (keeps AWAITING_TIME state + date intact).
         const gateDur = totalDurationFor(existingTreatments2, clinicConfig.config?.services || [])
           || clinicConfig.config?.appointment_duration_minutes || 60;
-        const gate = await validateBookingSlot(clinicConfig.id, date, data.time, gateDur, clinicConfig);
+        // v2.5.43: exclude the booking being edited, its own slot must not block it
+        const gate = await validateBookingSlot(clinicConfig.id, date, data.time, gateDur, clinicConfig, currentState.data?.editBookingId || undefined);
         if (!gate.ok) {
           console.log(`[AWAITING_TIME] slot gate BLOCKED ${date} ${data.time}: ${gate.reason || 'unavailable'}`);
           const refusal = await slotRefusalResponse(clinicConfig, patientPhone, date, data.time, existingTreatments2, gate, startTime);
@@ -2441,7 +2443,7 @@ async function handleBookingFlow(message, clinicConfig, patientPhone, currentSta
         const { getAvailableSlots } = require('./availability-engine');
         const date = editData.date;
         try {
-          const avail = await getAvailableSlots(clinicConfig.id, date, [editData.treatment], clinicConfig);
+          const avail = await getAvailableSlots(clinicConfig.id, date, [editData.treatment], clinicConfig, editData.editBookingId || undefined);
           const slots = avail.slots || [];
           const label = avail.operatingHours || '';
           const editBody = `What time works better for you?${windowsLineFor(slots, [editData.treatment], clinicConfig.config?.services || clinicConfig.services)}`;
@@ -2664,7 +2666,7 @@ async function startConsultQuickBook(clinicConfig, patientPhone, conversationHis
     try {
       const { getAvailableSlots } = require('./availability-engine');
       const { getTimeSlotButtons } = require('./whatsapp-interactive');
-      const avail = await getAvailableSlots(clinicConfig.id, merged.date, treatmentNames, clinicConfig);
+      const avail = await getAvailableSlots(clinicConfig.id, merged.date, treatmentNames, clinicConfig, merged.editBookingId || undefined);
       if (avail.available && avail.slots.length > 0) {
         const qcBody = `Great, ${svc.name} it is. Here are available times on ${merged.date}:${windowsLineFor(avail.slots, treatmentNames, clinicConfig.config?.services || clinicConfig.services) || `\n🕐 ${avail.operatingHours}`}`;
         return { ...base,
@@ -2844,11 +2846,14 @@ function extractCategoryId(message, services = []) {
 async function slotRefusalResponse(clinicConfig, patientPhone, date, time, treatments, gate, startTime) {
   const failBase = { source: 'hardcoded', intents: ['slot_unavailable'], cost_saved: 1, latency_ms: Date.now() - startTime };
   const { formatDateStrDisplay: fmtGateDate } = require('../utils/date-helpers');
+  // v2.5.43: during an edit, alternatives must treat the patient's own
+  // current slot as free, it is the slot being moved, not a rival booking.
+  const editExcludeId = getState(patientPhone)?.data?.editBookingId || undefined;
   // Same-day alternatives first — only meaningful when a time was requested.
   if (time) {
     try {
       const { getAvailableSlots } = require('./availability-engine');
-      const avail = await getAvailableSlots(clinicConfig.id, date, treatments, clinicConfig);
+      const avail = await getAvailableSlots(clinicConfig.id, date, treatments, clinicConfig, editExcludeId);
       if (avail.available && avail.slots.length > 0) {
         const { getTimeSlotButtons } = require('./whatsapp-interactive');
         setState(patientPhone, BOOKING_STATES.AWAITING_TIME, { date, treatment: treatments[0], treatments });
@@ -2900,7 +2905,11 @@ async function buildConfirmationResponse(clinicConfig, patientPhone, date, time,
   // protect every insert if this check itself errors.
   try {
     const { validateBookingSlot } = require('./availability-engine');
-    const gate = await validateBookingSlot(clinicConfig.id, date, time, totalDuration || 60, clinicConfig);
+    // v2.5.43 (Ash UVT, 15 Dec): a treatment/date/time change that keeps the
+    // patient's own slot was refused as "taken by another booking" — the
+    // patient's OWN booking. Exclude it exactly like updateBooking does.
+    const editExcludeId = getState(patientPhone)?.data?.editBookingId || undefined;
+    const gate = await validateBookingSlot(clinicConfig.id, date, time, totalDuration || 60, clinicConfig, editExcludeId);
     if (!gate.ok) {
       console.log(`[CONFIRM_GATE] BLOCKED, date:${date} time:${time} reason:${gate.reason}`);
       return await slotRefusalResponse(clinicConfig, patientPhone, date, time, treatments, gate, startTime);
@@ -3030,8 +3039,9 @@ async function attemptBooking(clinicConfig, patientPhone, fields, conversationHi
         const phoneWarning = phoneChanged
           ? `\n\n📱 Heads up: once the clinic verifies it, future confirmations and reminders will go to your new number (${enteredDigits}), this chat stays on the current one.`
           : '';
+        const { formatDateStrDisplay: _fmtUpdD, normalizeTimeStr: _fmtUpdT } = require('../utils/date-helpers');
         return {
-          text: `✅ Done, your booking has been updated:\n\n👤 ${patientName}\n💆 ${serviceNames}\n📅 ${fields.date}\n🕐 ${fields.time}\n\n${reconfirm}${phoneWarning}`,
+          text: `✅ Done, your booking has been updated:\n\n👤 ${patientName}\n💆 ${serviceNames}\n📅 ${_fmtUpdD(fields.date)}\n🕐 ${_fmtUpdT(fields.time)}\n\n${reconfirm}${phoneWarning}`,
           source: 'hardcoded',
           intents: ['booking_updated'],
           cost_saved: 0.5,
@@ -3088,8 +3098,11 @@ async function attemptBooking(clinicConfig, patientPhone, fields, conversationHi
       // unapproved booking never lands in the patient's calendar.
       const bookingRef = result.bookingId || result.id || `PX-${Date.now().toString(36).toUpperCase()}`;
       const priceLine = priceText ? `\n💰 ${priceText}${priceSum.isRange ? ' (final price confirmed at the clinic)' : ''}` : '';
+      // v2.5.43: same ISO-date wart fix as the 24h reminder (v2.5.39) —
+      // patients see "Wed, 16 Dec 2026", not "2026-12-16".
+      const { formatDateStrDisplay: _fmtRecD, normalizeTimeStr: _fmtRecT } = require('../utils/date-helpers');
       return {
-        text: `✅ Booking request received!\n\n👤 ${patientName}\n📱 +${String(patientPhone).replace(/^\+/, '')}\n💆 ${serviceNames}${multiNote}\n📅 ${fields.date}\n🕐 ${fields.time}${priceLine}\n\n⏳ The clinic will confirm within 30 minutes, your calendar invite arrives with the confirmation.\n\nRef: ${bookingRef}`,
+        text: `✅ Booking request received!\n\n👤 ${patientName}\n📱 +${String(patientPhone).replace(/^\+/, '')}\n💆 ${serviceNames}${multiNote}\n📅 ${_fmtRecD(fields.date)}\n🕐 ${_fmtRecT(fields.time)}${priceLine}\n\n⏳ The clinic will confirm within 30 minutes, your calendar invite arrives with the confirmation.\n\nRef: ${bookingRef}`,
         source: 'hardcoded',
         cost_saved: 0.5,
         latency_ms: Date.now() - startTime,
@@ -3143,7 +3156,7 @@ async function attemptBooking(clinicConfig, patientPhone, fields, conversationHi
 // Includes: treatments, prices, total duration, date/time.
 // For clinics without Google Calendar: always shows "subject to clinic confirmation"
 
-async function buildBookingSummary(clinicConfig, date, time, treatments, services) {
+async function buildBookingSummary(clinicConfig, date, time, treatments, services, excludeBookingId) {
   const matchedServices = [];
   let totalDuration = 0;
 
@@ -3177,11 +3190,13 @@ async function buildBookingSummary(clinicConfig, date, time, treatments, service
   const clinicId = clinicConfig.id || 'unknown';
   try {
     const { validateBookingSlot, getAvailableSlots } = require('./availability-engine');
-    const gate = await validateBookingSlot(clinicId, date, time, totalDuration || 60, clinicConfig);
+    // v2.5.43: excludeBookingId lets an edit summary treat the patient's own
+    // slot as free (updateBooking already excludes it at write time).
+    const gate = await validateBookingSlot(clinicId, date, time, totalDuration || 60, clinicConfig, excludeBookingId);
     if (!gate.ok) {
       availabilityNote = `\n\n⚠️ ${gate.reason}.`;
       try {
-        const avail = await getAvailableSlots(clinicId, date, treatments, clinicConfig);
+        const avail = await getAvailableSlots(clinicId, date, treatments, clinicConfig, excludeBookingId);
         if (avail.available && avail.slots.length > 0) {
           const altText = avail.slots.slice(0, 2).map((s, i) => `${i + 1}. ${s}`).join('\n');
           availabilityNote += ` Available that day:\n${altText}\n\nReply with the number (1 or 2) or suggest another time.`;
@@ -3298,7 +3313,7 @@ async function handleBookingConfirmation(message, clinicConfig, patientPhone, cu
       time: changeFields.time
     });
     const services = clinicConfig.config?.services || [];
-    const summary = await buildBookingSummary(clinicConfig, data.date, changeFields.time, data.treatments || [data.treatment], services);
+    const summary = await buildBookingSummary(clinicConfig, data.date, changeFields.time, data.treatments || [data.treatment], services, data.editBookingId || undefined);
     return { text: summary, source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
   }
   
@@ -3311,7 +3326,7 @@ async function handleBookingConfirmation(message, clinicConfig, patientPhone, cu
     });
     const services = clinicConfig.config?.services || [];
     const newTreatments = changeFields.treatments || [changeFields.treatment];
-    const summary = await buildBookingSummary(clinicConfig, data.date, data.time, newTreatments, services);
+    const summary = await buildBookingSummary(clinicConfig, data.date, data.time, newTreatments, services, data.editBookingId || undefined);
     return { text: summary, source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
   }
   
@@ -3323,13 +3338,13 @@ async function handleBookingConfirmation(message, clinicConfig, patientPhone, cu
       time: changeFields.time
     });
     const services = clinicConfig.config?.services || [];
-    const summary = await buildBookingSummary(clinicConfig, changeFields.date, changeFields.time, data.treatments || [data.treatment], services);
+    const summary = await buildBookingSummary(clinicConfig, changeFields.date, changeFields.time, data.treatments || [data.treatment], services, data.editBookingId || undefined);
     return { text: summary, source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
   }
   
   // Ambiguous response — repeat the summary
   const services = clinicConfig.config?.services || [];
-  const summary = await buildBookingSummary(clinicConfig, data.date, data.time, data.treatments || [data.treatment], services);
+  const summary = await buildBookingSummary(clinicConfig, data.date, data.time, data.treatments || [data.treatment], services, data.editBookingId || undefined);
   return { text: `Sorry, I didn't catch that. ${summary}`, source: 'hardcoded', cost_saved: 1, latency_ms: Date.now() - startTime };
 }
 

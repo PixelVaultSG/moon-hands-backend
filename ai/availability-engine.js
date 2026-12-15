@@ -24,7 +24,7 @@ const SLOT_INTERVAL_MIN = 30; // Offer slots every 30 minutes
  * @param {Object} clientConfig - Full client config with services & operating_hours
  * @returns {Promise<{available: boolean, slots: string[], reason: string|null, operatingHours: string, totalDuration: number}>}
  */
-async function getAvailableSlots(clientId, dateStr, treatmentNames, clientConfig) {
+async function getAvailableSlots(clientId, dateStr, treatmentNames, clientConfig, excludeBookingId) {
   // 1. Get operating hours for the day.
   // TZ-deterministic: never new Date(str + 'T00:00:00+08:00').getDay() —
   // on UTC servers (Render) that returns the PREVIOUS day's name.
@@ -58,9 +58,9 @@ async function getAvailableSlots(clientId, dateStr, treatmentNames, clientConfig
   const slotDuration = totalDuration + bufferMin;
   
   // 3. Get existing bookings for this date from Supabase
-  const { data: existingBookings, error } = await supabase
+  const { data: existingBookingsRaw, error } = await supabase
     .from('appointments')
-    .select('appointment_time, duration')
+    .select('id, appointment_time, duration')
     .eq('client_id', clientId)
     .eq('appointment_date', dateStr)
     // 'pending_alternative' = clinic suggested a different time via Telegram;
@@ -73,16 +73,23 @@ async function getAvailableSlots(clientId, dateStr, treatmentNames, clientConfig
   if (error) {
     console.error(`[AVAILABILITY] Supabase error: ${error.message}`);
   }
-  
+
+  // v2.5.43: a patient EDITING their own booking must never collide with
+  // themselves — the same exclusion validateBookingSlot already supports.
+  // Dropped from the busy set AND the daily-cap count (their edit reuses
+  // the slot, it does not consume a new one).
+  const existingBookings = (existingBookingsRaw || [])
+    .filter(b => !(excludeBookingId && b.id === excludeBookingId));
+
   // 3b. Daily cap (v2.2.8): max_per_day was collected at onboarding but never
   // enforced — a clinic capping at 12/day was getting unlimited bookings.
   const maxPerDay = clientConfig.max_per_day ?? clientConfig.config?.max_per_day ?? null;
-  if (maxPerDay && (existingBookings || []).length >= parseInt(maxPerDay)) {
+  if (maxPerDay && existingBookings.length >= parseInt(maxPerDay)) {
     return { available: false, slots: [], reason: `Fully booked for ${dayName}, the clinic's daily cap (${maxPerDay}) is reached`, operatingHours: `${hours.open_time}-${hours.close_time}`, totalDuration };
   }
-  
+
   // 4. Convert to busy periods (duration + turnover buffer per booking)
-  const busyPeriods = (existingBookings || []).map(b => ({
+  const busyPeriods = existingBookings.map(b => ({
     start: minutesFromTime(b.appointment_time),
     end: minutesFromTime(b.appointment_time) + (b.duration || 60) + bufferMin
   }));
