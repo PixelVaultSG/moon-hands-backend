@@ -753,10 +753,11 @@ async function cancelBooking({ client_id, customer_phone, appointment_id, patien
       console.error('[FUNCTION] Telegram cancellation notification failed:', notifyErr.message);
     }
     
+    const { formatDateStrDisplay: _fmtCxlD, normalizeTimeStr: _fmtCxlT2 } = require('../../utils/date-helpers');
     return {
       success: true,
       appointment: updated,
-      message: `✅ Your appointment for ${target.service} on ${target.appointment_date} at ${target.appointment_time} has been cancelled.`
+      message: `✅ Your appointment for ${target.service} on ${_fmtCxlD(target.appointment_date)} at ${_fmtCxlT2(target.appointment_time)} has been cancelled.`
     };
     
   } catch (err) {

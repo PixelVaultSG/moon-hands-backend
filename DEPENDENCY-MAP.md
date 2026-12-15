@@ -339,3 +339,33 @@ A-1 ✓ v2.5.25 · A-2 ✓ v2.5.24 · A-3 ✓ v2.5.25 · A-4 ✓ v2.5.26 (migrat
   across all edit states. Cadence, copy, census unchanged.
 
 **Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14).
+
+## v2.5.43 (Dec 16 2026) — own-slot exclusion in edit flows + ISO date sweep
+- Root cause of Ash's 15 Dec UVT failure: a treatment/date/time change that
+  kept the patient's own slot was refused "That slot was just taken by
+  another booking" — by the patient's OWN booking. updateBooking (write-time)
+  already excluded it via validateBookingSlot's 6th param; the pre-confirm
+  gates never passed it.
+- ai/availability-engine.js: getAvailableSlots gains optional 5th param
+  excludeBookingId — the booking being edited is dropped from the busy set
+  AND the daily-cap count (an edit reuses a slot, it does not consume a new
+  one). Default undefined = unchanged behaviour for every existing caller.
+- ai/smart-router.js: editBookingId threaded through every edit-reachable
+  check — AWAITING_DATE gate, AWAITING_TIME typed-time gate, same-day and
+  fully-booked slot checks, edit-time menu slot list, quick-consult merge,
+  CONFIRM_GATE inside buildConfirmationResponse (getState lookup),
+  slotRefusalResponse same-day alternatives, and buildBookingSummary's
+  advisory (new optional 6th param; four call sites updated).
+- Fresh bookings are untouched: T109 control proves a new booking into an
+  occupied slot is still refused with alternatives.
+- ISO date sweep (v2.5.39 formatting pattern, wording unchanged):
+  clinic-cancel patient notification (telegram/commands/approvals.js),
+  booking-received and booking-updated cards (smart-router.js), and the
+  three cancel-confirm messages (bot-engine.js x2, function-handlers.js)
+  now render "Wed, 16 Dec 2026" / HH:MM via formatDateStrDisplay +
+  normalizeTimeStr.
+- Fair-use enforcement: DECIDED contractual-only (Ash, 15 Dec) — no code
+  change; plan-limits monthlyMessages stays Infinity on purpose (the
+  80/95/100 alert path would send Premium clinics wrong upgrade copy).
+
+**Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new interactive prefixes. getAvailableSlots/buildBookingSummary signatures extended with optional trailing params only.

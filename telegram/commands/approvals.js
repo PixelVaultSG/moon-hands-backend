@@ -575,7 +575,7 @@ async function handleCancelById(appointmentId, adminChatId, reason = '') {
       const { sendWhatsAppMessage } = require('../../jobs/reminders');
       patientNotified = (await sendWhatsAppMessage(
         booking.customer_phone,
-        `Hi ${booking.customer_name}, we're very sorry, your ${booking.service} appointment on ${booking.appointment_date} at ${String(booking.appointment_time).slice(0, 5)} has been cancelled by the clinic.${reason ? ' Reason: ' + reason + '.' : ''}\n\nReply here and we'll help you find a new time.`,
+        `Hi ${booking.customer_name}, we're very sorry, your ${booking.service} appointment on ${formatDateStrDisplay(booking.appointment_date)} at ${normalizeTimeStr(booking.appointment_time)} has been cancelled by the clinic.${reason ? ' Reason: ' + reason + '.' : ''}\n\nReply here and we'll help you find a new time.`,
         await resolveD360ApiKey(booking.client_id) // v2.5.6 (F1)
       )) === true;
     } catch (notifyErr) {

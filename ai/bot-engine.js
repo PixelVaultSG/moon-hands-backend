@@ -716,7 +716,8 @@ async function cancelOneBooking(booking, clientConfig) {
     }, clientConfig, 'Patient cancelled via WhatsApp');
   } catch (e) { /* notification is best-effort */ }
 
-  return `✅ Your ${booking.service} appointment on ${booking.appointment_date} at ${String(booking.appointment_time).slice(0, 5)} has been cancelled. We hope to see you again soon!`;
+  const { formatDateStrDisplay: _fmtCxlD, normalizeTimeStr: _fmtCxlT } = require('../utils/date-helpers');
+  return `✅ Your ${booking.service} appointment on ${_fmtCxlD(booking.appointment_date)} at ${_fmtCxlT(booking.appointment_time)} has been cancelled. We hope to see you again soon!`;
 }
 
 async function deterministicCancelBookings(clientConfig, patientPhone) {
@@ -804,7 +805,8 @@ async function handleCancelBooking(args, clientConfig) {
       }, clientConfig, 'Patient cancelled via WhatsApp');
     } catch (e) { /* notification is best-effort */ }
 
-    return { success: true, message: `Your ${booking.service} appointment on ${booking.appointment_date} at ${booking.appointment_time} has been cancelled. We hope to see you again soon!` };
+    const { formatDateStrDisplay: _fmtCxl2D, normalizeTimeStr: _fmtCxl2T } = require('../utils/date-helpers');
+    return { success: true, message: `Your ${booking.service} appointment on ${_fmtCxl2D(booking.appointment_date)} at ${_fmtCxl2T(booking.appointment_time)} has been cancelled. We hope to see you again soon!` };
   }
 
   // Multiple bookings — ask which one
