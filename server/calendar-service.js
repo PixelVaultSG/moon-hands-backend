@@ -66,19 +66,27 @@ function isCalendarEnabled(calendarId) {
  * @returns {{valid:boolean, error?:string}}
  */
 function validateAppointmentDate(date, maxAdvanceDays = 90) {
-    const inputDate = typeof date === 'string' ? new Date(date + 'T00:00:00+08:00') : date;
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const maxDate = new Date(today);
-    maxDate.setDate(maxDate.getDate() + maxAdvanceDays);
+    // v2.5.44 (BUG C root cause, Ash UVT 17 Dec): compare SG calendar DATES,
+    // never server-local instants. The old code built `today` from the
+    // server's local (UTC) midnight and compared it against the appointment's
+    // SG midnight — 8 hours "earlier" — so every same-day-SG appointment was
+    // judged "in the past" from 08:00 SGT onward, and createBookingEvent
+    // silently refused to sync any booking approved during clinic hours.
+    // ISO date strings compare lexicographically = chronologically.
+    const dateStr = typeof date === 'string'
+        ? date.slice(0, 10)
+        : new Date(date.getTime() + 8 * 3600e3).toISOString().slice(0, 10);
+    const sgNowMs = Date.now() + 8 * 3600e3;
+    const todayStr = new Date(sgNowMs).toISOString().slice(0, 10);
+    const maxStr = new Date(sgNowMs + maxAdvanceDays * 86400e3).toISOString().slice(0, 10);
 
     // Check if date is in the past
-    if (inputDate < today) {
+    if (dateStr < todayStr) {
         return { valid: false, error: 'Appointment date cannot be in the past. Please select today or a future date.' };
     }
 
     // Check if date is too far in the future
-    if (inputDate > maxDate) {
+    if (dateStr > maxStr) {
         return { valid: false, error: `Appointments can only be booked up to ${maxAdvanceDays} days in advance. Please select a closer date.` };
     }
 
