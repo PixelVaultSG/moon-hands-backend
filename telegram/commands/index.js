@@ -654,7 +654,27 @@ async function handleUsage(ctx, providedSlug = null) {
     lines.push(`   └ 🤖 AI-powered (payable): ${ai}`);
     lines.push(`💰 AI cost today: $${clientUsage.cost?.toFixed(2) || '0.00'}`);
   }
-  lines.push(`📅 Bookings: ${clientUsage.bookings || 0}`);
+  // v2.5.44 (Ash UVT, 17 Dec): the daily_usage.bookings column is dead —
+  // incrementDailyUsage has never written it, so /usage always showed
+  // "Bookings: 0" even on days with approvals. Count same-day bookings from
+  // the source of truth instead: appointment rows created today (SG day,
+  // same bucket as the usage counters), any status.
+  let bookingsToday = 0;
+  try {
+    const sgDayStart = new Date(`${today}T00:00:00+08:00`);
+    const sgDayEnd = new Date(sgDayStart.getTime() + 24 * 3600e3);
+    const { count, error: countErr } = await db.supabase
+      .from('appointments')
+      .select('id', { count: 'exact', head: true })
+      .eq('client_id', client.id)
+      .gte('created_at', sgDayStart.toISOString())
+      .lt('created_at', sgDayEnd.toISOString());
+    if (countErr) throw countErr;
+    bookingsToday = count || 0;
+  } catch (countEx) {
+    console.error('[USAGE] bookings count failed:', countEx.message);
+  }
+  lines.push(`📅 Bookings today: ${bookingsToday}`);
 
   await ctx.reply(lines.join('\n'));
 }

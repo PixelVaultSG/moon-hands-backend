@@ -91,7 +91,9 @@ async function handleCalendarBackfill(req, res) {
     clinicName: clientRow.name || 'Clinic'
   });
   if (!ev || !ev.id) {
-    return send(res, 502, { success: false, error: 'Google Calendar event creation failed' });
+    // v2.5.44: return the Google-side reason so the operator can act on it
+    // directly (permission, quota, API change) instead of digging Render logs.
+    return send(res, 502, { success: false, error: `Google Calendar event creation failed${ev && ev.error ? `: ${ev.error}` : ''}` });
   }
 
   await supabase.from('appointments').update({ google_event_id: ev.id }).eq('id', bookingId);

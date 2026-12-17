@@ -178,8 +178,18 @@ const INTENT_PATTERNS = {
     // and bare date/time/session objects ("change my time") — the most natural
     // phrasings were slipping to the LLM, which invented a phone-verification
     // ritual and stalled (prod, 2026-11-02).
-    regex: /\breschedule\b|(?:change|move|shift)\s+(?:(?:my|the|this)\s+)?(?:appointment|booking|appt|slot|date|time|session)|(?:can\s+i|i\s+(?:want|need|would\s+like)\s+to)\s+(?:change|move|shift)\s+(?:(?:my|the|this)\s+)?(?:appointment|booking|date|time|slot|session)|different\s+(?:date|time|day)|can\s*(?:not|'t)\s+make\s+it|won'?t\s+be\s+able\s+to\s+make\s+it|unable\s+to\s+make\s+(?:it|my\s+appointment)/i,
-    keywords: ['reschedule', 'change appointment', 'change my slot', 'move booking', 'shift my', 'cannot make it', "can't make it", 'change the time', 'change the date', 'change my time', 'change my date'],
+    // v2.5.44 (Ash UVT, 17 Dec): treatment/service/therapy objects and the
+    // "switch" verb. "I need to change treatment" matched NOTHING here, fell
+    // through to OpenAI and got a medical-advice refusal from MADS layer 2.
+    // The exclude veto keeps that fix booking-only: the same words carrying
+    // clinical context ("change treatment for my back pain") must NOT enter
+    // the edit flow — they stay on the MADS path like every symptom message.
+    // The veto fires only when a treatment-object edit AND a clinical term
+    // co-occur; logistics edits with symptoms ("can't make it, back hurts")
+    // keep their existing behavior.
+    regex: /\breschedule\b|(?:change|move|shift|switch)\s+(?:(?:my|the|this)\s+)?(?:appointment|booking|appt|slot|date|time|session|treatments?|services?|therap(?:y|ies))|(?:can\s+i|i\s+(?:want|need|would\s+like)\s+to)\s+(?:change|move|shift|switch)\s+(?:(?:my|the|this)\s+)?(?:appointment|booking|date|time|slot|session|treatments?|services?|therap(?:y|ies))|different\s+(?:date|time|day|treatments?|services?|therap(?:y|ies))|can\s*(?:not|'t)\s+make\s+it|won'?t\s+be\s+able\s+to\s+make\s+it|unable\s+to\s+make\s+(?:it|my\s+appointment)/i,
+    exclude: /(?=[\s\S]*(?:change|move|shift|switch|different)\s+(?:(?:my|the|this)\s+)?(?:treatments?|services?|therap(?:y|ies)))(?=[\s\S]*\b(?:pain|hurts?|hurting|aches?|aching|sore|soreness|worse|worsening|numb|numbness|tingl\w*|injur\w*|swell\w*|swollen|dizzy|dizziness|fever|vomit\w*|bleed\w*|pregnant|pregnancy|breastfeed\w*|safe|safer|safest|suitable|recommend\w*|advice|advise|conditions?|symptoms?|diagnos\w*|slipped\s+disc|herniated|sciatica|scoliosis|migraines?|headaches?|spasms?|fractures?|sprains?|strains?|surgery|surgeries|medications?|medicine|allerg\w*|diabet\w*|cancer|osteoporosis|blood\s+thinners?)\b)/i,
+    keywords: ['reschedule', 'change appointment', 'change my slot', 'move booking', 'shift my', 'cannot make it', "can't make it", 'change the time', 'change the date', 'change my time', 'change my date', 'change treatment', 'change my treatment', 'switch treatment', 'change service', 'different treatment'],
     weight: 0.95,
   },
 

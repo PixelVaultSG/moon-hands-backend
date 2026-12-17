@@ -593,9 +593,11 @@ bot.action(/^approve_(.+)$/, safeHandler('approve_btn', async (ctx) => {
     // v2.4.0: NEVER stay silent on calendar-sync failure — the old ''
     // meant Ash approved a booking that never reached Google Calendar and
     // nobody knew (prod bug, Nov 7).
+    // v2.5.44: include the Google-side reason when we have it (was stranded
+    // in Render console logs on 17 Dec).
     const calLine = result.calendarSynced
       ? '\n✓ Google Calendar synced'
-      : '\n⚠️ Google Calendar NOT synced, add the event to the clinic calendar manually';
+      : `\n⚠️ Google Calendar NOT synced${result.calendarError ? ` (${result.calendarError})` : ''}, add the event to the clinic calendar manually`;
     const overlapLines = (result.overlaps && result.overlaps.length > 0)
       ? '\n\n⚠️ OVERLAP WARNING, this slot now overlaps:\n' + result.overlaps.map(o => `• ${o.time}, ${o.name} (${o.status})`).join('\n') + '\nSuggest an alternative time for this booking.'
       : '';
@@ -1875,7 +1877,7 @@ bot.catch((err, ctx) => {
 // taps/commands. Replay safety: onboarding resolveSubmission only matches
 // status='pending' (replayed taps degrade to "not found"), and confirm_alt_
 // has the v2.4.6 acceptance-marker guard.
-const BOT_VERSION = '2.5.43';
+const BOT_VERSION = '2.5.44';
 const RETRY_DELAY_MS = 3000;
 const RETRY_DELAY_CAP_MS = 30000;
 const STABLE_MS = 5 * 60 * 1000;

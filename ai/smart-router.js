@@ -2846,6 +2846,9 @@ function extractCategoryId(message, services = []) {
 async function slotRefusalResponse(clinicConfig, patientPhone, date, time, treatments, gate, startTime) {
   const failBase = { source: 'hardcoded', intents: ['slot_unavailable'], cost_saved: 1, latency_ms: Date.now() - startTime };
   const { formatDateStrDisplay: fmtGateDate } = require('../utils/date-helpers');
+  // v2.5.44: gate reasons start capitalized ("That slot…", "The clinic…") —
+  // lowercase the first letter so they sit correctly after "Sorry, ".
+  const lcFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
   // v2.5.43: during an edit, alternatives must treat the patient's own
   // current slot as free, it is the slot being moved, not a rival booking.
   const editExcludeId = getState(patientPhone)?.data?.editBookingId || undefined;
@@ -2857,7 +2860,7 @@ async function slotRefusalResponse(clinicConfig, patientPhone, date, time, treat
       if (avail.available && avail.slots.length > 0) {
         const { getTimeSlotButtons } = require('./whatsapp-interactive');
         setState(patientPhone, BOOKING_STATES.AWAITING_TIME, { date, treatment: treatments[0], treatments });
-        const bodyTxt = `Sorry, ${gate.reason} on ${fmtGateDate(date)}.${windowsLineFor(avail.slots, treatments, clinicConfig.config?.services || clinicConfig.services) || `\n🕐 ${avail.operatingHours}`}\n\nPick a time:`;
+        const bodyTxt = `Sorry, ${lcFirst(gate.reason)} on ${fmtGateDate(date)}.${windowsLineFor(avail.slots, treatments, clinicConfig.config?.services || clinicConfig.services) || `\n🕐 ${avail.operatingHours}`}\n\nPick a time:`;
         return { ...failBase, text: bodyTxt, whatsappInteractive: getTimeSlotButtons(avail.slots, avail.operatingHours, bodyTxt, date) };
       }
     } catch (altErr) {
@@ -2870,15 +2873,15 @@ async function slotRefusalResponse(clinicConfig, patientPhone, date, time, treat
     const { getDateButtonOptions } = require('./whatsapp-interactive');
     const dateOptions = await getNextAvailableDates(clinicConfig.id, treatments, clinicConfig, 3);
     setState(patientPhone, BOOKING_STATES.AWAITING_DATE, { treatment: treatments[0], treatments });
-    const txt = `Sorry, ${gate.reason}. Here are the next available dates:`;
+    const txt = `Sorry, ${lcFirst(gate.reason)}. Here are the next available dates:`;
     if (dateOptions.length > 0) {
       return { ...failBase, text: txt, whatsappInteractive: getDateButtonOptions(dateOptions) };
     }
-    return { ...failBase, text: `Sorry, ${gate.reason}. Please suggest another date.` };
+    return { ...failBase, text: `Sorry, ${lcFirst(gate.reason)}. Please suggest another date.` };
   } catch (altErr2) {
     console.error('[CONFIRM_GATE] next-dates alternatives failed:', altErr2.message);
     setState(patientPhone, BOOKING_STATES.AWAITING_DATE, { treatment: treatments[0], treatments });
-    return { ...failBase, text: `Sorry, ${gate.reason}. Which other date works for you?` };
+    return { ...failBase, text: `Sorry, ${lcFirst(gate.reason)}. Which other date works for you?` };
   }
 }
 

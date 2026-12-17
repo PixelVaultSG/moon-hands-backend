@@ -64,7 +64,8 @@ async function createOrPatchBookingEvent(booking) {
     patientName: booking.customer_name,
     clinicName: booking.clients.name || 'Clinic'
   });
-  return { synced: !!(ev && ev.id), eventId: (ev && ev.id) || null };
+  // v2.5.44: surface the Google-side failure reason (was swallowed as null).
+  return { synced: !!(ev && ev.id), eventId: (ev && ev.id) || null, error: (ev && ev.error) || null };
 }
 
 // ─── /PENDING ─────────────────────────────────────────────────────
@@ -378,17 +379,36 @@ async function handleApproveById(appointmentId, adminChatId) {
     // v2.5.10 (R-3b): patch an existing event instead of blind-creating a
     // duplicate — see createOrPatchBookingEvent.
     let calendarSynced = false;
+    let calendarError = null;
     try {
-      const { synced, eventId } = await createOrPatchBookingEvent(booking);
+      const { synced, eventId, error: calErrReason } = await createOrPatchBookingEvent(booking);
       calendarSynced = synced;
+      calendarError = calErrReason || null;
       if (eventId && eventId !== booking.google_event_id) {
         await db.supabase.from('appointments').update({ google_event_id: eventId }).eq('id', appointmentId);
       }
       if (booking.clients?.google_calendar_id) {
         console.log(`[APPROVALS] Calendar synced for ${appointmentId}: ${calendarSynced}`);
       }
+      // v2.5.44: a failed create must page the admin WITH the Google error —
+      // the Nov 7 lesson was that silent calendar failures hide for days, and
+      // on 17 Dec a confirmed booking went unsynced with the reason stranded
+      // in console logs.
+      if (!calendarSynced && booking.clients?.google_calendar_id) {
+        try {
+          const { notifyAdmin } = require('../../monitoring/audit-system');
+          await notifyAdmin(
+            `⚠️ Google Calendar create FAILED for booking ${appointmentId}\n` +
+            `Patient: ${booking.customer_name}\n` +
+            `Slot: ${formatDateStrDisplay(booking.appointment_date)} ${normalizeTimeStr(booking.appointment_time)}\n` +
+            `Reason: ${calendarError || 'unknown (event id missing)'}\n` +
+            `Add the event manually, or POST /api/admin/calendar-backfill with booking_id.`
+          );
+        } catch (_) { /* alerting must never break approval */ }
+      }
     } catch (calErr) {
       console.error('[APPROVALS] Calendar sync failed:', calErr.message);
+      calendarError = calErr.message;
     }
 
     // Notify patient — the result is REAL (no more unconditional ✓)
@@ -418,6 +438,7 @@ async function handleApproveById(appointmentId, adminChatId) {
       displayTime: normalizeTimeStr(booking.appointment_time),
       treatment: booking.service,
       calendarSynced,
+      calendarError,
       patientNotified,
       overlaps
     };
