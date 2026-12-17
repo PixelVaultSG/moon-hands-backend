@@ -397,12 +397,15 @@ A-1 ✓ v2.5.25 · A-2 ✓ v2.5.24 · A-3 ✓ v2.5.25 · A-4 ✓ v2.5.26 (migrat
 - BUG E: /usage "Bookings" was permanently 0 — the daily_usage.bookings
   column has no writer. Now counts appointment rows created today (SG day,
   same bucket as incrementDailyUsage) directly from the appointments table.
-- BUG C (diagnosed, Google-side): a 17 Dec approval went unsynced with the
-  reason stranded in Render console logs; reads verify fine, creates fail.
-  createBookingEvent now returns { error } instead of silent null (callers
-  already test ev && ev.id — no behavior change); approvals propagate
-  calendarError into the result and page the admin via notifyAdmin with the
-  Google error; the approve reply and /api/admin/calendar-backfill response
-  both surface the reason.
+- BUG C (root-caused, OUR date guard — not Google): validateAppointmentDate
+  compared the appointment's SG midnight against the server's local (UTC)
+  midnight, 8h "later", so every same-day-SG appointment was judged "in the
+  past" from 08:00 SGT onward and createBookingEvent silently refused to
+  sync any booking approved during clinic hours (the 17 Dec approval).
+  Now compares SG calendar-date strings. The new { error } return (was
+  silent null; callers already test ev && ev.id — no behavior change)
+  surfaced the reason via the backfill response within minutes of deploy;
+  approvals also propagate calendarError into the reply and page the admin
+  via notifyAdmin with the exact reason on any future failure.
 
 **Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new intents, states, routes, or interactive prefixes. Medical-classifier prompt gains a category (LLM contract, not an intent).
