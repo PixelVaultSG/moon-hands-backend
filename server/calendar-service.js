@@ -355,7 +355,12 @@ async function createBookingEvent(calendarId, booking) {
     } catch (err) {
         console.error('[Calendar] createBookingEvent error:', err.message);
         await logCalendarEvent({ action: 'create', calendarId, patientPhone: booking.patientPhone, treatment: booking.summary, date: datePart, error: err.message });
-        return null;
+        // v2.5.44 (Ash UVT, 17 Dec): return the failure reason, not silent null.
+        // A confirmed booking went unsynced and the only record of WHY sat in
+        // Render console logs. Callers check `ev && ev.id`, so an { error }
+        // object keeps every existing failure path intact while letting the
+        // reason reach the admin alert and the backfill response.
+        return { error: err.message };
     }
 }
 

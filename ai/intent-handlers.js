@@ -720,13 +720,17 @@ function formatPrice(price, unit) {
 
 function formatDate(dateStr) {
   if (!dateStr) return 'TBD';
-  const date = new Date(dateStr);
-  return date.toLocaleDateString('en-SG', { weekday: 'short', day: 'numeric', month: 'short' });
+  // v2.5.44 (Ash UVT, 17 Dec): delegate to the shared display helper — the
+  // local one dropped the year ("Fri, 18 Dec" instead of "Fri, 18 Dec 2026").
+  // Non-ISO input passes through unchanged, so 'TBD'-style values are safe.
+  return require('../utils/date-helpers').formatDateStrDisplay(dateStr);
 }
 
 function formatTime(timeStr) {
   if (!timeStr) return 'TBD';
-  return timeStr;
+  // v2.5.44: was a raw passthrough, rendering "16:00:00" straight to patients
+  // in the cancel/reschedule "I found your appointment" texts.
+  return require('../utils/date-helpers').normalizeTimeStr(timeStr);
 }
 
 function getTopTreatments(clinicConfig, count) {

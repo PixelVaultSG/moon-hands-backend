@@ -56,6 +56,8 @@ CATEGORIES:
    "What treatment do you recommend for my back pain?", "Can I do laser while pregnant?"
 4. RED_FLAG_EMERGENCY - "I was in a car accident and my neck hurts with arm numbness",
    "I have chest pain and shortness of breath", "I fell and can't move my leg"
+5. BOOKING_MANAGEMENT - "I want to change my treatment", "Switch my service to dry needling",
+   "Cancel my appointment", "Move my booking to Friday", "I need to change my booking"
 
 RULES:
 - If the message asks for a recommendation, suitability assessment, safety opinion,
@@ -64,11 +66,20 @@ RULES:
   needling?", "What's the difference between decompression and dry needling?",
   "What happens during a consultation?", "How long does an adjustment take?"
   (facts about what treatments ARE, per the clinic menu)
+- Requests to book, reschedule, cancel, or change the treatment/service/date/time of
+  an appointment are BOOKING_MANAGEMENT, NOT medical advice — even when they name a
+  treatment ("change my treatment to decompression"). This holds ONLY while the
+  message is purely administrative.
+- The moment ANY symptom, condition, body complaint, pregnancy, medication, or
+  safety/suitability/recommendation element appears ("…for my back pain", "…is it
+  safe", "…which is better for my condition?") → MEDICAL_ADVICE_REQUEST, never
+  BOOKING_MANAGEMENT.
 - The moment it becomes about THE PATIENT ("…for me?", "…for my back?", "should I…",
   "which is better for my condition?", "…while pregnant?") → MEDICAL_ADVICE_REQUEST
 - If the message describes serious symptoms after trauma, chest pain, neurological deficits,
   or stroke signs → RED_FLAG_EMERGENCY
-- Be CONSERVATIVE. If unsure, classify as MEDICAL_ADVICE_REQUEST.
+- Be CONSERVATIVE. If unsure between BOOKING_MANAGEMENT and MEDICAL_ADVICE_REQUEST,
+  classify as MEDICAL_ADVICE_REQUEST.
 
 Patient message: "${String(message).replace(/"/g, "'").slice(0, 500)}"
 

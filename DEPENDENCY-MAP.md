@@ -369,3 +369,40 @@ A-1 ✓ v2.5.25 · A-2 ✓ v2.5.24 · A-3 ✓ v2.5.25 · A-4 ✓ v2.5.26 (migrat
   80/95/100 alert path would send Premium clinics wrong upgrade copy).
 
 **Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new interactive prefixes. getAvailableSlots/buildBookingSummary signatures extended with optional trailing params only.
+
+## v2.5.44 (Dec 17 2026) — treatment-edit intent + clinical veto + /usage + calendar diagnostics
+- BUG B (Ash UVT, 17 Dec): "I need to change treatment" / "I want to change my
+  treatment" matched NO intent, fell through to OpenAI, and MADS layer 2
+  refused them as medical advice. Three-layer fix:
+  (1) ai/intent-matcher.js reschedule_request gains treatment/service/therapy
+      objects, the "switch" verb, and "different treatment". An `exclude`
+      veto (existing matcher hook, first use) rejects the match ONLY when a
+      treatment-object edit co-occurs with a clinical term (pain, pregnant,
+      safe, recommend, sciatica, …) — symptom-bearing treatment edits stay on
+      the MADS path like every symptom message. Logistics edits with symptoms
+      ("can't make it, my back is killing me") keep their existing behavior.
+  (2) ai/medical-classifier.js prompt gains category 5 BOOKING_MANAGEMENT
+      with explicit guardrails: any symptom/condition/suitability element
+      forces MEDICAL_ADVICE_REQUEST ("never BOOKING_MANAGEMENT"), and the
+      conservative tie-break now applies between BOOKING_MANAGEMENT and
+      MEDICAL_ADVICE_REQUEST. Parse contract unchanged (includes-based).
+  (3) smart-router STEP 4c unchanged — the vetoed message simply never
+      arrives as reschedule_request, so no router change was needed.
+- WART D: ai/intent-handlers.js local formatDate/formatTime now delegate to
+  date-helpers (formatDateStrDisplay/normalizeTimeStr). Fixes "16:00:00" and
+  the missing year in the cancel + reschedule "I found your appointment"
+  texts, the multi-appointment lists, and handleCheckAppointment (5 sites).
+- WART F: slotRefusalResponse lowercases the first letter of gate.reason at
+  all 4 interpolation sites ("Sorry, that slot…" not "Sorry, That slot…").
+- BUG E: /usage "Bookings" was permanently 0 — the daily_usage.bookings
+  column has no writer. Now counts appointment rows created today (SG day,
+  same bucket as incrementDailyUsage) directly from the appointments table.
+- BUG C (diagnosed, Google-side): a 17 Dec approval went unsynced with the
+  reason stranded in Render console logs; reads verify fine, creates fail.
+  createBookingEvent now returns { error } instead of silent null (callers
+  already test ev && ev.id — no behavior change); approvals propagate
+  calendarError into the result and page the admin via notifyAdmin with the
+  Google error; the approve reply and /api/admin/calendar-backfill response
+  both surface the reason.
+
+**Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new intents, states, routes, or interactive prefixes. Medical-classifier prompt gains a category (LLM contract, not an intent).
