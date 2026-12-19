@@ -1,3 +1,4 @@
+const { getModel, chatParams } = require('../../utils/model-config');
 /**
  * Moon Hands — Patient-Facing Expert System v2
  * 
@@ -38,7 +39,7 @@ const EXPERTS = {
     handles: ['operating_hours', 'location', 'parking', 'faq_prep', 'faq_aftercare', 'general_info'],
     temperature: 0.1,
     maxTokens: 300,
-    model: 'gpt-4o-mini',
+    model: getModel(),
     requiresFunctions: false,
   },
   
@@ -48,7 +49,7 @@ const EXPERTS = {
     handles: ['pricing_specific', 'pricing_general', 'service_inquiry', 'service_list', 'treatment_comparison'],
     temperature: 0.2,
     maxTokens: 350,
-    model: 'gpt-4o-mini',
+    model: getModel(),
     requiresFunctions: true,
     allowedFunctions: ['get_treatment_info', 'get_pricing'],
   },
@@ -59,7 +60,7 @@ const EXPERTS = {
     handles: ['booking_request', 'cancel_request', 'reschedule_request', 'check_appointment', 'waitlist_request'],
     temperature: 0.1,
     maxTokens: 400,
-    model: 'gpt-4o-mini',
+    model: getModel(),
     requiresFunctions: true,
     allowedFunctions: ['check_availability', 'create_booking', 'cancel_booking', 'reschedule_booking', 'check_existing_booking', 'add_to_waitlist'],
   },
@@ -70,7 +71,7 @@ const EXPERTS = {
     handles: ['complaint', 'dissatisfaction', 'concern', 'anxiety', 'emotional_support', 'human_handoff'],
     temperature: 0.7,
     maxTokens: 350,
-    model: 'gpt-4o-mini',
+    model: getModel(),
     requiresFunctions: false,
   },
   
@@ -80,7 +81,7 @@ const EXPERTS = {
     handles: ['upsell', 'complementary_treatment', 'package_suggestion', 'loyalty'],
     temperature: 0.4,
     maxTokens: 300,
-    model: 'gpt-4o-mini',
+    model: getModel(),
     requiresFunctions: true,
     allowedFunctions: ['get_treatment_info'],
   },
@@ -482,8 +483,7 @@ async function executeExpert(expertKey, message, clinicConfig, conversationHisto
     && (expert.allowedFunctions || []).includes('check_availability')
     && isAvailabilityQuestion(message);
 
-  const completion = await getOpenAI().chat.completions.create({
-    model: expert.model,
+  const completion = await getOpenAI().chat.completions.create(chatParams({
     messages,
     temperature: expert.temperature,
     max_tokens: expert.maxTokens,
@@ -491,7 +491,7 @@ async function executeExpert(expertKey, message, clinicConfig, conversationHisto
       functions: getFunctionsForExpert(expert.allowedFunctions),
       function_call: forceAvailabilityCheck ? { name: 'check_availability' } : 'auto'
     } : {})
-  });
+  }));
   
   const response = completion.choices[0];
   const cost = estimateCost(completion.usage);

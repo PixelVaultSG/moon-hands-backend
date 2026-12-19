@@ -151,6 +151,26 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  // ─── ADMIN: model evaluation (v2.5.45) ────────────────────────────
+  // Side-by-side gpt-4o-mini vs GPT-6 Luna on production prompts, ahead of
+  // the 2027-01-14 GPT-4o retirement. Guarded by x-admin-key like backfill.
+  if (url.pathname === '/api/admin/model-eval' && req.method === 'POST') {
+    if (isRateLimited('model_eval', 4, 60 * 1000)) {
+      res.writeHead(429, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, message: 'Too many requests. Please wait a minute and try again.' }));
+      return;
+    }
+    try {
+      const { handleModelEval } = require('./server/model-eval');
+      await handleModelEval(req, res);
+    } catch (err) {
+      console.error('[SERVER] Model eval error:', err.message);
+      res.writeHead(500, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: false, error: 'Model eval error' }));
+    }
+    return;
+  }
+
   // ─── CHIRO EXPANSION APIS (Handoff §10.3) ────────────────────────────
   // Doctor callbacks + patient history. Handlers self-authenticate via
   // x-api-key; rate-limited per IP like the other API endpoints.
@@ -214,7 +234,7 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({
       status: 'ok',
       service: 'moon-hands',
-      version: '2.5.44',
+      version: '2.5.45',
       webhook: !!webhookHandler,
       telegram: telegramOk,
       // v2.5.2: real polling telemetry — a deaf bot must be VISIBLE, not green
@@ -442,7 +462,7 @@ setTimeout(async () => {
       return;
     }
     const report = await calendarSelfCheck(clinics || []);
-    const lines = [`🚀 v2.5.44 boot calendar canary`, ''];
+    const lines = [`🚀 v2.5.45 boot calendar canary`, ''];
     for (const c of report.clinics) {
       lines.push(`${c.ok ? '✅' : '❌'} ${c.name}, ${c.detail}`);
       if (!c.ok) console.error(`[BOOT_CANARY] ${c.name}: ${c.detail}`);

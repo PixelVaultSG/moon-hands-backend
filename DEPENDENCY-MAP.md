@@ -409,3 +409,29 @@ A-1 ✓ v2.5.25 · A-2 ✓ v2.5.24 · A-3 ✓ v2.5.25 · A-4 ✓ v2.5.26 (migrat
   via notifyAdmin with the exact reason on any future failure.
 
 **Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new intents, states, routes, or interactive prefixes. Medical-classifier prompt gains a category (LLM contract, not an intent).
+
+## v2.5.45 (Dec 17 2026) — GPT-4o retirement prep: centralized model + Luna eval
+- OpenAI email (17 Dec): GPT-4o, GPT-4o mini, GPT-4.1, GPT-4.1 mini retire
+  2027-01-14. Every Moon Hands AI call runs gpt-4o-mini (11 call sites).
+- utils/model-config.js (NEW): single source for the model name
+  (OPENAI_MODEL env override, default gpt-4o-mini), chatParams() which adds
+  reasoning_effort:'none' ONLY for gpt-6-family models (4.x rejects the
+  param; Luna Chat Completions function calling REQUIRES effort none), and
+  estimateReplyCost() with per-family rates (4o-mini $0.15/$0.60 per 1M vs
+  Luna $0.10/$0.50) so /usage + /costs stay honest after the flip.
+- Migrated call sites: medical-classifier (prompt builder exported as
+  buildClassificationPrompt for the eval), bot-engine (localize + main
+  function-calling call + second completion + trace labels + experts label),
+  patient-experts (5 expert configs + the shared call), weekly optimization
+  loop, webhook cost estimator + trace fallback label.
+- server/model-eval.js (NEW): POST /api/admin/model-eval, x-admin-key auth
+  (SUPABASE_SERVICE_ROLE_KEY), suites mads/experts/translate/all. Runs the
+  EXACT production prompts against gpt-4o-mini and gpt-6-luna side by side.
+  Read-only: the BOOKING expert emits check_availability but nothing
+  executes it, so no bookings/messages. withModel() scopes a per-call model
+  override; the tiny race window can only serve a patient with the candidate
+  model the eval is validating anyway.
+- Cutover plan: eval green → Ash sets OPENAI_MODEL=gpt-6-luna in Render env
+  → verify. Rollback = remove the var (4o-mini default) until 2027-01-14.
+
+**Census:** interactive-gate inventory UNCHANGED (30 static entries + 5 dynamic branches / 6 prefixes); BOOKING_STATES unchanged (14). No new intents or states. +1 admin HTTP route (/api/admin/model-eval). No patient-facing copy changes.

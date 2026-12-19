@@ -1224,9 +1224,9 @@ async function routeToAI(text, message, channel, preResolvedClientId = null, int
     const result = await processMessage(text, clientId, history, message.from, interactiveId);
     const elapsedMs = Date.now() - startMs;
     
-    // Track estimated spend ($0.005 base + ~$0.003 per 1K tokens)
+    // Track estimated spend — model-aware profile (4o-mini vs GPT-6 Luna rates)
     const estimatedTokens = Math.ceil((result.text?.length || 0) / 4); // ~4 chars per token
-    const estimatedCost = 0.005 + (estimatedTokens / 1000) * 0.003;
+    const estimatedCost = require('../utils/model-config').estimateReplyCost(estimatedTokens);
     trackSpend(clientId, estimatedCost);
 
     // Usage counter: total includes hardcoded + AI replies; split tracked for Moon Hands admin only.
@@ -1345,7 +1345,7 @@ async function routeToAI(text, message, channel, preResolvedClientId = null, int
       channel: channel,
       ai_processed: true,
       function_called: result.function_called || null,
-      model: result.model || 'gpt-4o-mini',
+      model: result.model || require('../utils/model-config').getModel(),
       whatsappInteractive: passInteractive,
       followUp: result.followUp || null,
       ...(passMessages ? { messages: passMessages } : {})
@@ -1739,7 +1739,7 @@ async function handleTrace(req, res) {
 
     const payload = {
       status: 'ok',
-      version: '2.5.44',
+      version: '2.5.45',
       total_traces: traces.length,
       by_phone: byPhone,
       recent: traces.slice(0, 50),

@@ -187,15 +187,14 @@ async function localizeDeterministicMessage(message, patientText) {
   if (lang === 'en' || !String(message || '').trim()) return message;
   const langName = { zh: 'Simplified Chinese', ms: 'Malay (Bahasa Melayu)', ta: 'Tamil' }[lang];
   try {
-    const tr = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
+    const tr = await openai.chat.completions.create(require('../utils/model-config').chatParams({
       messages: [
         { role: 'system', content: `Translate this clinic WhatsApp message into ${langName}. HARD RULES: translate ONLY, every date, time, price, name, service, and fact stays EXACTLY as given; no additions, removals, or commentary. Keep WhatsApp formatting (*, •, emojis) and line structure.` },
         { role: 'user', content: message }
       ],
       temperature: 0,
       max_tokens: 500
-    });
+    }));
     const out = tr.choices?.[0]?.message?.content?.trim();
     return out || message;
   } catch (e) {
@@ -1671,7 +1670,7 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
             messages: bubbles.map(b => ({ text: b })),
             whatsappInteractive: multiFooter || undefined,
             function_called: expertResult.functionCall,
-            model: 'gpt-4o-mini-experts',
+            model: require('../utils/model-config').getModel() + '-experts',
             experts_used: expertsUsed,
             total_cost: expertResult.totalCost,
             latency_ms: Date.now() - startTime
@@ -1683,7 +1682,7 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
           text: expertResult.text + (resumePrompt || ''),
           whatsappInteractive: expertFooter || undefined,
           function_called: expertResult.functionCall,
-          model: 'gpt-4o-mini-experts',
+          model: require('../utils/model-config').getModel() + '-experts',
           experts_used: expertsUsed,
           total_cost: expertResult.totalCost,
           latency_ms: Date.now() - startTime
@@ -1808,14 +1807,13 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
     ];
 
     // Call OpenAI with function calling
-    const completion = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
+    const completion = await openai.chat.completions.create(require('../utils/model-config').chatParams({
       messages,
       functions: BOT_FUNCTIONS,
       function_call: 'auto',
       temperature: 0.7,
       max_tokens: 500
-    });
+    }));
 
     const response = completion.choices[0];
 
@@ -1854,8 +1852,7 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
       }
 
       // Send function result back to OpenAI for natural language response
-      const secondCompletion = await openai.chat.completions.create({
-        model: 'gpt-4o-mini',
+      const secondCompletion = await openai.chat.completions.create(require('../utils/model-config').chatParams({
         messages: [
           ...messages,
           response.message,
@@ -1867,7 +1864,7 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
         ],
         temperature: 0.7,
         max_tokens: 500
-      });
+      }));
 
       let finalResponse = secondCompletion.choices[0].message.content;
 
@@ -1889,7 +1886,7 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
         text: finalResponse + (resumePrompt || ''),
         function_called: funcName,
         function_result: functionResult,
-        model: 'gpt-4o-mini'
+        model: require('../utils/model-config').getModel()
       };
     }
 
@@ -1912,7 +1909,7 @@ async function processMessage(messageText, clientId, conversationHistory = [], p
       text: directText + (resumePrompt || ''),
       whatsappInteractive: directFooter || undefined,
       function_called: null,
-      model: 'gpt-4o-mini'
+      model: require('../utils/model-config').getModel()
     };
 
   } catch (err) {
@@ -1971,6 +1968,7 @@ function formatDateNice(dateStr) {
 
 module.exports = {
   withActionFooter,
+  localizeDeterministicMessage, // v2.5.45: exported for the model-eval endpoint
   processMessage,
   logConversation,
   resetHotLeadAlertsForTest,

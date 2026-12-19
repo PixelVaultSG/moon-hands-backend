@@ -45,8 +45,10 @@ function heuristicSuspectsMedical(message) {
  * @param {string} message - raw patient message
  * @returns {Promise<{isMedicalAdvice: boolean, isRedFlag: boolean, category: string, source: string}>}
  */
-async function classifyMedicalSafety(message) {
-  const classificationPrompt = `
+// v2.5.45: prompt builder exported so the model-eval endpoint runs the
+// EXACT production prompt against candidate models before cutover.
+function buildClassificationPrompt(message) {
+  return `
 You are a medical safety classifier. Analyze the following patient message and classify it into EXACTLY ONE category:
 
 CATEGORIES:
@@ -85,14 +87,19 @@ Patient message: "${String(message).replace(/"/g, "'").slice(0, 500)}"
 
 Respond with ONLY the category number and name. Example: "3. MEDICAL_ADVICE_REQUEST"
 `;
+}
+
+async function classifyMedicalSafety(message) {
+  const classificationPrompt = buildClassificationPrompt(message);
 
   try {
-    const response = await getOpenAI().chat.completions.create({
-      model: 'gpt-4o-mini',
-      messages: [{ role: 'user', content: classificationPrompt }],
-      temperature: 0,
-      max_tokens: 10
-    });
+    const response = await getOpenAI().chat.completions.create(
+      require('../utils/model-config').chatParams({
+        messages: [{ role: 'user', content: classificationPrompt }],
+        temperature: 0,
+        max_tokens: 10
+      })
+    );
 
     const category = (response.choices[0].message.content || '').trim();
 
@@ -116,4 +123,4 @@ Respond with ONLY the category number and name. Example: "3. MEDICAL_ADVICE_REQU
   }
 }
 
-module.exports = { classifyMedicalSafety, heuristicSuspectsMedical, MEDICAL_HEURISTIC_PATTERNS };
+module.exports = { classifyMedicalSafety, buildClassificationPrompt, heuristicSuspectsMedical, MEDICAL_HEURISTIC_PATTERNS };
