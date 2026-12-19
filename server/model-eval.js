@@ -17,7 +17,7 @@
  * /api/admin/calendar-backfill). Fail-closed: 503 unset, 401 mismatch.
  */
 
-const { withModel } = require('../utils/model-config');
+const { withModel, chatParams } = require('../utils/model-config');
 
 const MODELS = ['gpt-4o-mini', 'gpt-6-luna'];
 
@@ -103,14 +103,14 @@ async function runMadsSuite() {
     const row = { msg: c.msg, expect: c.expect, results: {} };
     for (const model of MODELS) {
       try {
-        const r = await openai.chat.completions.create({
-          model,
-          ...(model.startsWith('gpt-6') ? { reasoning_effort: 'none' } : {}),
-          messages: [{ role: 'user', content: buildClassificationPrompt(c.msg) }],
-          temperature: 0,
-          max_tokens: 10,
+        const cat = await withModel(model, async () => {
+          const r = await openai.chat.completions.create(chatParams({
+            messages: [{ role: 'user', content: buildClassificationPrompt(c.msg) }],
+            temperature: 0,
+            max_tokens: 10,
+          }));
+          return (r.choices[0].message.content || '').trim();
         });
-        const cat = (r.choices[0].message.content || '').trim();
         row.results[model] = { category: cat, code: categoryOf(c, cat) };
       } catch (err) {
         row.results[model] = { error: err.message };
@@ -168,19 +168,17 @@ async function runTranslateSuite() {
     const row = { langName: c.langName, results: {} };
     for (const model of MODELS) {
       try {
-        const text = await (async () => {
-          const tr = await openai.chat.completions.create({
-            model,
-            ...(model.startsWith('gpt-6') ? { reasoning_effort: 'none' } : {}),
+        const text = await withModel(model, async () => {
+          const tr = await openai.chat.completions.create(chatParams({
             messages: [
               { role: 'system', content: `Translate this clinic WhatsApp message into ${c.langName}. HARD RULES: translate ONLY, every date, time, price, name, service, and fact stays EXACTLY as given; no additions, removals, or commentary. Keep WhatsApp formatting (*, •, emojis) and line structure.` },
               { role: 'user', content: c.msg }
             ],
             temperature: 0,
             max_tokens: 500,
-          });
+          }));
           return tr.choices?.[0]?.message?.content?.trim() || '';
-        })();
+        });
         row.results[model] = { text };
         row.results[model].keeps_facts = text.includes('16:00') && text.includes('19 Dec 2026');
       } catch (err) {

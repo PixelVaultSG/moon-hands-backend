@@ -419,6 +419,10 @@ A-1 ✓ v2.5.25 · A-2 ✓ v2.5.24 · A-3 ✓ v2.5.25 · A-4 ✓ v2.5.26 (migrat
   param; Luna Chat Completions function calling REQUIRES effort none), and
   estimateReplyCost() with per-family rates (4o-mini $0.15/$0.60 per 1M vs
   Luna $0.10/$0.50) so /usage + /costs stay honest after the flip.
+  chatParams() also normalizes the gpt-6 param contract, caught by the
+  first eval run (17 Dec): Luna 400s on max_tokens (renamed to
+  max_completion_tokens) and rejects non-default temperature (dropped for
+  gpt-6). The eval suites call chatParams itself, so eval == prod params.
 - Migrated call sites: medical-classifier (prompt builder exported as
   buildClassificationPrompt for the eval), bot-engine (localize + main
   function-calling call + second completion + trace labels + experts label),
