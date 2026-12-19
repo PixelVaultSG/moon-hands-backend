@@ -40,7 +40,7 @@ const CONFIG = {
   NOSHOW_ALERT_THRESHOLD: 20,
   
   // GPT model for analysis (cost-controlled)
-  GPT_MODEL: 'gpt-4o-mini',
+  GPT_MODEL: require('../utils/model-config').getModel(),
   
   // Max tokens per clinic analysis
   MAX_INPUT_TOKENS: 8000,
