@@ -40,17 +40,31 @@ function isGpt6(model) {
 }
 
 /**
- * Build chat.completions params with the centralized model and, only for
- * gpt-6-family models, reasoning_effort: 'none'.
+ * Build chat.completions params with the centralized model, normalized for
+ * the model family:
+ * - gpt-6: reasoning_effort 'none' (function calling requires it), and
+ *   max_tokens renamed to max_completion_tokens (Luna 400s on max_tokens,
+ *   proven by the first eval run 17 Dec 2026).
+ * - gpt-6: temperature dropped (GPT-6 reasoning models reject non-default
+ *   sampling params, same constraint family as gpt-5/o-series). Classifier
+ *   and translation stay effectively deterministic: the output contract is
+ *   a category name or a strict translation, not prose variety.
+ * - 4.x: params passed through untouched (it rejects reasoning_effort and
+ *   max_completion_tokens as unknown).
  * @param {object} extra — messages, temperature, max_tokens, functions, etc.
  */
 function chatParams(extra = {}) {
   const model = getModel();
-  return {
-    model,
-    ...(isGpt6(model) ? { reasoning_effort: 'none' } : {}),
-    ...extra,
-  };
+  const params = { model, ...extra };
+  if (isGpt6(model)) {
+    params.reasoning_effort = 'none';
+    if ('max_tokens' in params) {
+      params.max_completion_tokens = params.max_tokens;
+      delete params.max_tokens;
+    }
+    delete params.temperature;
+  }
+  return params;
 }
 
 /**
